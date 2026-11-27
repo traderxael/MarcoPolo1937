@@ -4,9 +4,80 @@ import { $, S, addScore } from './state.js';
 import { playBandageSound, playDryFire, playRadioChirp, playSupply, tone } from './audio.js';
 
 const ITEM_MAP = Object.fromEntries(INVENTORY_ITEMS.map(it => [it.id, it]));
-const LOOT_BOX_GEO = new THREE.BoxGeometry(0.46, 0.34, 0.36);
 const LOOT_RING_GEO = new THREE.RingGeometry(0.30, 0.44, 16);
 const LOOT_MAT_CACHE = new Map();
+
+function buildLootMesh(itemId, hexStr) {
+  const g = new THREE.Group();
+  const mainMat = lootMat(hexStr);
+  const darkIron = lootMat('#2c3035');
+  const leather = lootMat('#4f341f');
+  const brass = lootMat('#d4af52');
+
+  if (itemId === 'ration') {
+    const tin = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.20, 10), mainMat);
+    tin.scale.set(1.2, 1.0, 0.8);
+    tin.position.set(-0.04, 0.20, 0);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.34, 8), lootMat('#a89b72'));
+    roll.rotation.z = Math.PI / 2;
+    roll.position.set(0.02, 0.33, 0);
+    g.add(tin, roll);
+  } else if (itemId === 'plate') {
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.08), mainMat);
+    plate.position.set(0, 0.28, 0);
+    plate.rotation.x = -0.35;
+    for (const sx of [-0.12, 0.12]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.45, 0.095), leather);
+      strap.position.set(sx, 0.28, 0);
+      strap.rotation.x = -0.35;
+      g.add(strap);
+    }
+    g.add(plate);
+  } else if (itemId === 'ammo_pouch') {
+    for (const cx of [-0.12, 0, 0.12]) {
+      const cell = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.16), mainMat);
+      cell.position.set(cx, 0.21, 0);
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 0.17), brass);
+      clasp.position.set(cx, 0.24, 0);
+      g.add(cell, clasp);
+    }
+  } else if (itemId === 'flare_kit') {
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.09), leather);
+    grip.position.set(-0.08, 0.20, 0);
+    grip.rotation.z = 0.25;
+    const bbl = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.042, 0.28, 8), brass);
+    bbl.rotation.z = Math.PI / 2;
+    bbl.position.set(0.03, 0.28, 0);
+    const cart = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.14, 7), mainMat);
+    cart.rotation.x = Math.PI / 2;
+    cart.position.set(0.06, 0.15, 0.12);
+    g.add(grip, bbl, cart);
+  } else if (itemId === 'adrenaline') {
+    const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.28, 10), mainMat);
+    bottle.position.y = 0.24;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.05, 0.09, 8), mainMat);
+    neck.position.y = 0.41;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.096, 0.08, 10), lootMat('#d8342a'));
+    band.position.y = 0.24;
+    g.add(bottle, neck, band);
+  } else {
+    // intel_doc: carpeta de oficial + sello rojo + mapa enrollado
+    const folder = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.06, 0.28), leather);
+    folder.position.y = 0.22;
+    folder.rotation.y = 0.25;
+    const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 8), lootMat('#c8281e'));
+    seal.position.set(0.08, 0.255, 0.06);
+    const scroll = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.34, 8), mainMat);
+    scroll.rotation.z = Math.PI / 2;
+    scroll.rotation.y = -0.3;
+    scroll.position.set(0, 0.29, -0.02);
+    g.add(folder, seal, scroll);
+  }
+  const basePlate = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.02, 0.40), darkIron);
+  basePlate.position.y = 0.06;
+  g.add(basePlate);
+  return g;
+}
 
 let wantRelock = true;
 let pendingCombatAction = null;
@@ -95,8 +166,7 @@ export function spawnLootDrop(itemId, x, z, pickupDelay = 0.3, y = DECK_TOP) {
     S.scene.remove(old.mesh);
   }
   const grp = new THREE.Group();
-  const box = new THREE.Mesh(LOOT_BOX_GEO, lootMat(spec.color));
-  box.position.y = 0.28;
+  const box = buildLootMesh(itemId, spec.color);
   const ring = new THREE.Mesh(LOOT_RING_GEO, ringMat(spec.color));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.04;

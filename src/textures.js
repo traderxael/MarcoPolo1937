@@ -370,6 +370,140 @@ export function createPBRTextures() {
     polygonOffsetFactor: -1
   });
 
+  // 8. Military ammunition crate wood PBR (stenciled planks + iron corner straps)
+  const [crWCol, xcwCol] = makeCanvas(256, 256);
+  const [crWRgh, xcwRgh] = makeCanvas(256, 256);
+  const [crWBmp, xcwBmp] = makeCanvas(256, 256);
+  xcwCol.fillStyle = '#56422c';
+  xcwCol.fillRect(0, 0, 256, 256);
+  xcwRgh.fillStyle = '#b8b8b8';
+  xcwRgh.fillRect(0, 0, 256, 256);
+  xcwBmp.fillStyle = '#808080';
+  xcwBmp.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 42) {
+    const sh = 74 + ((y * 5) & 23);
+    xcwCol.fillStyle = `rgb(${sh + 14}, ${sh}, ${sh - 20})`;
+    xcwCol.fillRect(0, y + 3, 256, 36);
+    xcwBmp.fillStyle = '#adadad';
+    xcwBmp.fillRect(0, y + 3, 256, 36);
+    xcwCol.fillStyle = '#241b12';
+    xcwCol.fillRect(0, y, 256, 3);
+    xcwBmp.fillStyle = '#2c2c2c';
+    xcwBmp.fillRect(0, y, 256, 3);
+  }
+  // Iron straps & military stencil
+  xcwCol.fillStyle = '#2e3136';
+  xcwCol.fillRect(10, 0, 18, 256);
+  xcwCol.fillRect(228, 0, 18, 256);
+  xcwRgh.fillStyle = '#585858';
+  xcwRgh.fillRect(10, 0, 18, 256);
+  xcwRgh.fillRect(228, 0, 18, 256);
+  xcwCol.fillStyle = 'rgba(232,208,142,0.52)';
+  xcwCol.font = 'bold 26px "Microsoft YaHei", sans-serif';
+  xcwCol.textAlign = 'center';
+  xcwCol.fillText('彈藥 1937', 128, 134);
+  const crateMat = new THREE.MeshStandardMaterial({
+    map: makeTex(crWCol, 1, 1, true),
+    roughnessMap: makeTex(crWRgh, 1, 1, false),
+    normalMap: makeTex(heightToNormalCanvas(crWBmp, 2.2), 1, 1, false),
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.82,
+    metalness: 0.16
+  });
+
+  // 9. Explosive munitions/fuel drum PBR (crimson steel, hazard band, ribs)
+  const [brCol, xbrCol] = makeCanvas(256, 256);
+  const [brRgh, xbrRgh] = makeCanvas(256, 256);
+  const [brBmp, xbrBmp] = makeCanvas(256, 256);
+  xbrCol.fillStyle = '#8b2419';
+  xbrCol.fillRect(0, 0, 256, 256);
+  xbrRgh.fillStyle = '#767676';
+  xbrRgh.fillRect(0, 0, 256, 256);
+  xbrBmp.fillStyle = '#7c7c7c';
+  xbrBmp.fillRect(0, 0, 256, 256);
+  xbrCol.fillStyle = '#d9b24c';
+  xbrCol.fillRect(0, 92, 256, 44);
+  xbrCol.fillStyle = '#241410';
+  xbrCol.font = 'bold 28px "Microsoft YaHei", sans-serif';
+  xbrCol.textAlign = 'center';
+  xbrCol.fillText('危險 · EXPL', 128, 124);
+  for (const ry of [62, 184]) {
+    xbrCol.fillStyle = '#5e1710';
+    xbrCol.fillRect(0, ry, 256, 10);
+    xbrBmp.fillStyle = '#dcdcdc';
+    xbrBmp.fillRect(0, ry, 256, 10);
+  }
+  for (let i = 0; i < 360; i++) {
+    const px = (i * 79) % 256, py = (i * 149) % 256;
+    xbrCol.fillStyle = i % 3 === 0 ? 'rgba(42,24,18,0.42)' : 'rgba(180,95,55,0.22)';
+    xbrCol.fillRect(px, py, 6, 4);
+    xbrRgh.fillStyle = i % 2 === 0 ? '#a8a8a8' : '#4a4a4a';
+    xbrRgh.fillRect(px, py, 6, 4);
+  }
+  const barrelMat = new THREE.MeshStandardMaterial({
+    map: makeTex(brCol, 1, 1, true),
+    roughnessMap: makeTex(brRgh, 1, 1, false),
+    normalMap: makeTex(heightToNormalCanvas(brBmp, 2.3), 1, 1, false),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.56,
+    metalness: 0.48
+  });
+
+  // 10. Riveted olive-drab armor steel PBR (Type 94 Tankette, MG shield, bunkers)
+  const [arCol, xarCol] = makeCanvas(256, 256);
+  const [arRgh, xarRgh] = makeCanvas(256, 256);
+  const [arBmp, xarBmp] = makeCanvas(256, 256);
+  xarCol.fillStyle = '#474d3e';
+  xarCol.fillRect(0, 0, 256, 256);
+  xarRgh.fillStyle = '#787878';
+  xarRgh.fillRect(0, 0, 256, 256);
+  xarBmp.fillStyle = '#808080';
+  xarBmp.fillRect(0, 0, 256, 256);
+  xarCol.strokeStyle = '#292d24';
+  xarCol.lineWidth = 3;
+  xarBmp.strokeStyle = '#363636';
+  xarBmp.lineWidth = 3;
+  for (let p = 0; p < 256; p += 128) {
+    xarCol.strokeRect(p + 2, 2, 124, 124);
+    xarCol.strokeRect(p + 2, 130, 124, 124);
+    xarBmp.strokeRect(p + 2, 2, 124, 124);
+    xarBmp.strokeRect(p + 2, 130, 124, 124);
+  }
+  for (let rx = 12; rx < 256; rx += 32) {
+    for (const ry of [12, 116, 140, 244]) {
+      xarCol.fillStyle = '#5c6352';
+      xarCol.beginPath(); xarCol.arc(rx, ry, 3, 0, Math.PI * 2); xarCol.fill();
+      xarBmp.fillStyle = '#e5e5e5';
+      xarBmp.beginPath(); xarBmp.arc(rx, ry, 3, 0, Math.PI * 2); xarBmp.fill();
+    }
+  }
+  for (let i = 0; i < 420; i++) {
+    const px = (i * 89) % 256, py = (i * 173) % 256;
+    xarCol.fillStyle = i % 4 === 0 ? 'rgba(130,136,125,0.22)' : 'rgba(38,34,26,0.28)';
+    xarCol.fillRect(px, py, 5, 3);
+  }
+  const armorMat = new THREE.MeshStandardMaterial({
+    map: makeTex(arCol, 2, 2, true),
+    roughnessMap: makeTex(arRgh, 2, 2, false),
+    normalMap: makeTex(heightToNormalCanvas(arBmp, 2.5), 2, 2, false),
+    normalScale: new THREE.Vector2(0.8, 0.8),
+    roughness: 0.52,
+    metalness: 0.56
+  });
+
+  // 11. Fine cotton/wool cloth micro-normal map for 3D character uniforms
+  const [clBmp, xclBmp] = makeCanvas(128, 128);
+  xclBmp.fillStyle = '#808080';
+  xclBmp.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 2) {
+    for (let x = 0; x < 128; x += 2) {
+      const weave = ((x + y) % 4 === 0) ? 148 : (((x ^ y) & 2) ? 108 : 128);
+      xclBmp.fillStyle = `rgb(${weave},${weave},${weave})`;
+      xclBmp.fillRect(x, y, 2, 2);
+    }
+  }
+  const clothNormal = makeTex(heightToNormalCanvas(clBmp, 1.35), 4, 4, false);
+
   return {
     cobbleMat,
     wallMat,
@@ -378,6 +512,10 @@ export function createPBRTextures() {
     concreteMat,
     mudTimberMat,
     craterMat,
+    crateMat,
+    barrelMat,
+    armorMat,
+    clothNormal,
     setRainWetness(active) {
       cobbleMat.roughness = active ? 0.24 : 0.88;
       cobbleMat.metalness = active ? 0.26 : 0.08;
@@ -387,4 +525,45 @@ export function createPBRTextures() {
       mudTimberMat.metalness = active ? 0.22 : 0.08;
     }
   };
+}
+
+/**
+ * Genera un Environment Map IBL procedural (PMREM) para dar reflejos y volumen PBR
+ * reales a los uniformes, cascos de acero, bayonetas y vehículos sin cargar archivos HDR externos.
+ */
+export function createBattlefieldEnvMap(renderer) {
+  if (!renderer) return null;
+  const [cvs, ctx] = makeCanvas(256, 128);
+  const grad = ctx.createLinearGradient(0, 0, 0, 128);
+  grad.addColorStop(0.0, '#101b36');   // cenit nocturno frío
+  grad.addColorStop(0.42, '#24355a');  // cielo alto iluminado por luna
+  grad.addColorStop(0.53, '#7c4e32');  // horizonte cálido de incendios y artillería
+  grad.addColorStop(0.62, '#28231d');  // suelo / puente
+  grad.addColorStop(1.0, '#11100e');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Reflejo lunar y resplandor cálido en horizonte para brillos metálicos en armas/cascos
+  const moonGlow = ctx.createRadialGradient(64, 34, 2, 64, 34, 28);
+  moonGlow.addColorStop(0, 'rgba(220,234,255,0.95)');
+  moonGlow.addColorStop(1, 'rgba(220,234,255,0)');
+  ctx.fillStyle = moonGlow;
+  ctx.fillRect(32, 4, 64, 64);
+
+  const fireGlow = ctx.createRadialGradient(186, 66, 2, 186, 66, 36);
+  fireGlow.addColorStop(0, 'rgba(255,155,75,0.75)');
+  fireGlow.addColorStop(1, 'rgba(255,155,75,0)');
+  ctx.fillStyle = fireGlow;
+  ctx.fillRect(145, 28, 84, 76);
+
+  const eqTex = new THREE.CanvasTexture(cvs);
+  eqTex.mapping = THREE.EquirectangularReflectionMapping;
+  eqTex.colorSpace = THREE.SRGBColorSpace;
+
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envTex = pmrem.fromEquirectangular(eqTex).texture;
+  eqTex.dispose();
+  pmrem.dispose();
+  return envTex;
 }

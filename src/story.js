@@ -175,33 +175,40 @@ function spawnTargetMesh(spec) {
     hitboxes.push(sbMain, sbFlankL, sbFlankR, body);
   } else if (spec.type === 'sabotage') {
     if (spec.id === 'sh_cannon') {
-      // Type 92 75mm Infantry/Mountain Gun (shield, spoked wheels, split trails, breech)
-      const gunMat = mat(0x454a3c, 0.65, 0.45);
+      // Type 92 75mm Infantry/Mountain Gun (riveted armor shield, spoked wheels, split trails, breech)
+      const gunMat = S.pbr?.armorMat || mat(0x454a3c, 0.65, 0.45);
       const steel = mat(0x282c2e, 0.45, 0.78);
       box(0.12, 1.15, 1.65, gunMat, 0.55, 0.82, 0, g, { cast: true }); // armored shield
       box(0.95, 0.42, 0.48, steel, -0.1, 0.62, 0, g, { cast: true });  // breech & cradle
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 10), steel);
       tube.rotation.z = -1.25; tube.position.set(0.75, 1.05, 0);
       g.add(tube);
+      const spokeMat = mat(0x453322, 0.82);
       for (const wz of [-0.88, 0.88]) {
         const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 7, 14), mat(0x3a3228, 0.8));
         rim.position.set(0.25, 0.52, wz);
         g.add(rim);
+        for (let s = 0; s < 3; s++) {
+          const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.96, 5), spokeMat);
+          spk.position.set(0.25, 0.52, wz);
+          spk.rotation.z = (s * Math.PI) / 3;
+          g.add(spk);
+        }
       }
       for (const sz of [-0.45, 0.45]) {
         const trail = box(1.9, 0.14, 0.14, gunMat, -1.0, 0.25, sz * 1.35, g, { cast: true });
         trail.rotation.y = sz < 0 ? 0.28 : -0.28;
       }
     } else if (spec.id === 'cs_mortar') {
-      // Twin mortar battery + ammo shell crates
-      const base = mat(0x3a3e38, 0.6, 0.6);
+      // Twin mortar battery + PBR ammo shell crates
+      const base = S.pbr?.armorMat || mat(0x3a3e38, 0.6, 0.6);
       for (const mz of [-0.65, 0.65]) {
         box(0.75, 0.14, 0.75, base, 0, 0.08, mz, g);
         const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.55, 10), mat(0x282b2e, 0.45, 0.78));
         tube.rotation.z = -0.58; tube.position.set(0.28, 0.85, mz);
         g.add(tube);
       }
-      box(1.1, 0.55, 0.8, 0x5c4a32, -0.75, 0.28, 0, g, { cast: true });
+      box(1.1, 0.55, 0.8, S.pbr?.crateMat || 0x5c4a32, -0.75, 0.28, 0, g, { cast: true });
     } else if (spec.id === 'px_truck1' || spec.id === 'px_truck2') {
       buildTruckMesh(g);
     } else if (spec.id === 'hr_rail1') {
@@ -213,19 +220,20 @@ function spawnTargetMesh(spec) {
     } else if (spec.id === 'hr_rail2') {
       // Armored munitions rail car
       box(4.4, 0.35, 2.3, 0x222528, 0, 0.48, 0, g, { cast: true });
-      box(4.2, 1.65, 2.2, 0x453b31, 0, 1.48, 0, g, { cast: true, receive: true });
+      box(4.2, 1.65, 2.2, S.pbr?.armorMat || 0x453b31, 0, 1.48, 0, g, { cast: true, receive: true });
       box(4.4, 0.28, 2.35, 0x2d3034, 0, 2.38, 0, g);
     } else if (spec.id === 'vic_bunk') {
-      // Concrete command casemate bunker with embrasure
+      // Concrete command casemate bunker with riveted steel embrasure
       const cMat = S.pbr ? S.pbr.concreteMat : 0x56544e;
       box(3.4, 2.2, 3.2, cMat, 0, 1.1, 0, g, { cast: true, receive: true });
-      box(3.8, 0.45, 3.6, 0x42403b, 0, 2.35, 0, g, { cast: true });
+      box(3.8, 0.45, 3.6, S.pbr?.armorMat || 0x42403b, 0, 2.35, 0, g, { cast: true });
       box(0.25, 0.36, 1.8, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.55, 0.18) }), 1.72, 1.35, 0, g);
     } else {
-      // Stacked ammunition depot crates with canvas tarp
-      box(2.3, 1.15, 2.2, 0x524532, 0, 0.58, 0, g, { cast: true, receive: true });
-      box(1.3, 0.75, 1.2, 0x733224, 0.25, 1.5, 0.18, g, { cast: true });
-      box(0.95, 0.6, 0.95, 0x62543b, -0.45, 1.42, -0.25, g, { cast: true });
+      // Stacked ammunition depot crates with PBR wood/stencil material
+      const cMat = S.pbr?.crateMat || 0x524532;
+      box(2.3, 1.15, 2.2, cMat, 0, 0.58, 0, g, { cast: true, receive: true });
+      box(1.3, 0.75, 1.2, S.pbr?.barrelMat || 0x733224, 0.25, 1.5, 0.18, g, { cast: true });
+      box(0.95, 0.6, 0.95, cMat, -0.45, 1.42, -0.25, g, { cast: true });
     }
   } else if (spec.type === 'flag') {
     // Flag target relies on world's built Victory Flagpole mesh

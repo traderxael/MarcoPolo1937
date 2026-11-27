@@ -7,20 +7,72 @@ import { noiseBurst, playChargeBugle, playRadioChirp } from './audio.js';
 import { speakNarration } from './voice.js';
 import { spawnPooledTracer } from './pools.js';
 
-function addDadaoBackScabbard(parent) {
+export function addChinese29thGear(parent) {
   const grp = new THREE.Group();
-  grp.position.set(-0.08, 1.38, -0.22);
-  grp.rotation.set(0.18, 0.08, -0.58);
-  const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.036), mat(0x3a2a1c, 0.85));
-  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.04), mat(0x222428, 0.6, 0.4));
-  hilt.position.y = 0.54;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.055), mat(0x8a7d62, 0.45, 0.7));
-  guard.position.y = 0.44;
-  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.014), mat(0xc9261d, 0.75));
-  ribbon.position.set(0.03, 0.42, -0.02);
+  const canvasMat = mat(0x7c765a, 0.92);
+  const leatherMat = mat(0x4a311e, 0.72, 0.12);
+  const darkIron = mat(0x282b2e, 0.48, 0.68);
+  const brassMat = mat(0xc7a352, 0.38, 0.78);
+
+  // Bandoleras cruzadas en X sobre el pecho (silueta característica del 29.º Ejército)
+  for (const dir of [-1, 1]) {
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.78, 0.42), canvasMat);
+    strap.position.set(0, 1.44, 0.02);
+    strap.rotation.z = dir * 0.56;
+    grp.add(strap);
+  }
+  for (const [px, py] of [[-0.14, 1.50], [0.14, 1.50], [-0.11, 1.26], [0.11, 1.26]]) {
+    const pkt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.06), canvasMat);
+    pkt.position.set(px, py, 0.22);
+    grp.add(pkt);
+  }
+
+  // Cinturón de cuero + cartucheras Mauser frontales + cantimplora lateral
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 0.42), leatherMat);
+  belt.position.set(0, 1.06, 0.01);
+  grp.add(belt);
+  for (const sx of [-0.17, 0.17]) {
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.10), leatherMat);
+    pouch.position.set(sx, 1.08, 0.22);
+    grp.add(pouch);
+  }
+  const canteen = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.16, 8), mat(0x525740, 0.85));
+  canteen.position.set(-0.34, 1.02, -0.04);
+  canteen.rotation.z = 0.2;
+  grp.add(canteen);
+
+  // Vaina dorsal curva del Dadao + guarda en S + aro con cinta de seda roja (红绸)
+  const scb = new THREE.Group();
+  scb.position.set(-0.08, 1.38, -0.23);
+  scb.rotation.set(0.18, 0.08, -0.58);
+  const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.92, 0.04), leatherMat);
+  const chape = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.044), darkIron);
+  chape.position.y = -0.42;
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.24, 0.042), mat(0x222428, 0.65, 0.35));
+  hilt.position.y = 0.56;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.055), darkIron);
+  guard.position.y = 0.45;
+  const ringPommel = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.009, 5, 10), brassMat);
+  ringPommel.position.y = 0.70;
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.28, 0.014), mat(0xc9261d, 0.72));
+  ribbon.position.set(0.03, 0.55, -0.025);
   ribbon.rotation.z = -0.35;
-  grp.add(scabbard, hilt, guard, ribbon);
+  scb.add(scabbard, chape, hilt, guard, ringPommel, ribbon);
+  grp.add(scb);
+
+  // Casco de acero M35 (para capítulos de Sihang / Shanghái y contraofensiva)
+  const m35 = new THREE.Group();
+  const m35Dome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 10, 7, 0, Math.PI * 2, 0, Math.PI * 0.58), mat(0x4b5142, 0.68, 0.35));
+  const m35Skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.255, 0.08, 10, 1, true), mat(0x4b5142, 0.68, 0.35));
+  m35Skirt.position.y = -0.03;
+  m35.add(m35Dome, m35Skirt);
+  m35.position.set(0, 2.22, 0.01);
+  m35.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
+  grp.add(m35);
+
   parent.add(grp);
+  parent.userData.ribbonMesh = ribbon;
+  parent.userData.m35Helmet = m35;
   return grp;
 }
 
@@ -45,17 +97,22 @@ export function applySquadModels() {
     const wrap = new THREE.Group();
     let living = null, animCtrl = null;
     if (S.ASSETS.chinese) {
-      const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8a8d70, noCastShadow: true });
+      const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
       wrap.add(s);
       if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
         animCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
       } else {
-        living = makeLiving(s);
+        living = makeLiving(s, { rimColor: 0x8ec8ff, rimInt: 0.36 });
       }
     } else {
       wrap.add(buildProceduralDefender());
     }
-    if (!spSpec.fallen) addDadaoBackScabbard(wrap);
+    if (!spSpec.fallen) addChinese29thGear(wrap);
+    const allyFlash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
+    allyFlash.rotation.x = Math.PI / 2;
+    allyFlash.position.set(0.32, 1.48, 0.78);
+    allyFlash.visible = false;
+    wrap.add(allyFlash);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = !spSpec.fallen;
     wrap.add(sp);
@@ -73,6 +130,7 @@ export function applySquadModels() {
       s: wrap,
       living,
       animCtrl,
+      flash: allyFlash,
       fallen: spSpec.fallen,
       baseYaw: wrap.rotation.y,
       homeX: spSpec.x,
@@ -194,6 +252,14 @@ export function updateSquad(dt, t) {
     }
 
     d.fireAnim = Math.max(0, d.fireAnim - dt);
+    if (d.flash) d.flash.visible = d.fireAnim > 0.16;
+    if (d.s.userData.ribbonMesh) {
+      d.s.userData.ribbonMesh.rotation.z = -0.35 + Math.sin(t * 7.2 + d.phase) * 0.24;
+      d.s.userData.ribbonMesh.rotation.x = Math.cos(t * 5.4 + d.phase) * 0.14;
+    }
+    if (d.s.userData.m35Helmet) {
+      d.s.userData.m35Helmet.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
+    }
     let target = null;
     if (S.alive && !S.paused) target = pickAllyTarget(d, S.squadOrder);
 

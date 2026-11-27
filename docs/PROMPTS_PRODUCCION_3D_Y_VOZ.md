@@ -145,3 +145,15 @@ python tools/voice/generate_voices.py
 - Masteriza **15 pistas de narrador limpio** (`es-ES-AlvaroNeural`, 48 kbps mono) y **24 pistas con filtro de radio militar de campaña 1937** (`highpass=360Hz`, `lowpass=3100Hz`, compresor, 32 kbps mono).
 - Actualiza automáticamente `assets/gflow/manifest.lock.json` bajo `"voices"`.
 
+---
+
+## 6. Mejoras de Iluminación PBR, Siluetas 1937 y Materiales (`src/textures.js`, `src/world.js`, `src/enemies.js`, `src/squad.js`)
+
+Basado en buenas prácticas modernas de Three.js (IBL + PBR + lectura de siluetas históricas):
+- **Image-Based Lighting (`PMREMGenerator` en `createBattlefieldEnvMap`):** el motor genera un *envMap* equirectangular procedural con contraste lunar frío en el cenit y resplandor cálido en el horizonte para dar reflejos reales sobre cascos, bayonetas, blindajes y armas sin depender de HDRIs externos.
+- **Shader Fresnel Rim en `makeLiving`:** resalta el contorno de los personajes frente a la niebla nocturna (azul frío `0x8ec8ff` en defensores chinos, ámbar cálido `0xffb388` en tropas invasoras) más destello rojo al recibir impacto y micro-mapa normal de tejido (`clothNormal`) en uniformes.
+- **Lectura histórica de siluetas (1937):**
+  - **29.º Ejército (defensores):** bandoleras cruzadas en X sobre el pecho, cartucheras Mauser frontales, cantimplora, vaina dorsal de Dadao con cinta roja animada al viento (`红绸`) y casco M35 activado automáticamente en Shanghái / contraofensiva.
+  - **Ejército Imperial Japonés:** casco Tipo 90 con ala y cubrenuca (*bōchōkin*), mochila rectangular con manta enrollada, arnés H + cartucheras Tipo 38, fusil Arisaka con bayoneta Tipo 30, granadas Tipo 97, antena flexible en morteristas, katana *Shin-Guntō* en oficiales y **Tanqueta Tipo 94** con blindaje remachado PBR, faros y ruedas giratorias.
+
+

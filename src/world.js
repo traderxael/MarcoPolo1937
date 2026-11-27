@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { CHAPTER_ATMOSPHERE, DECK_TOP, WANPING_TOP } from './config.js';
 import { S } from './state.js';
-import { createPBRTextures, makeBannerMaterial, makeROCFlagMaterial } from './textures.js';
+import { createBattlefieldEnvMap, createPBRTextures, makeBannerMaterial, makeROCFlagMaterial } from './textures.js';
 import { createPostFX } from './postfx.js';
 import { initPools, spawnFireParticle, spawnPooledImpact } from './pools.js';
 import { cloneSkinnedModel } from './anim.js';
+import { spawnDebrisBurst } from './physics.js';
 
 export const mat = (color, rough = 0.95, metal = 0.02) => {
   const k = `${color}_${rough}_${metal}`;
@@ -43,10 +44,18 @@ export function fitModel(src, targetLongest, opt = {}) {
     if (o.isMesh) {
       o.castShadow = !opt.noCastShadow;
       o.receiveShadow = true;
-      if (opt.tint && o.material) {
+      if (o.material) {
         o.material = o.material.clone();
-        o.material.color.set(opt.tint);
-        o.material.roughness = 0.9;
+        if (opt.tint) o.material.color.lerp(new THREE.Color(opt.tint), 0.65);
+        if (typeof o.material.roughness === 'number') {
+          o.material.roughness = Math.min(0.86, Math.max(0.28, o.material.roughness || 0.72));
+        }
+        o.material.envMapIntensity = 0.88;
+        if (opt.clothMicroNormal && !o.material.normalMap && S.pbr?.clothNormal) {
+          o.material.normalMap = S.pbr.clothNormal;
+          if (o.material.normalScale) o.material.normalScale.set(0.38, 0.38);
+        }
+        o.material.needsUpdate = true;
       }
     }
   });
@@ -73,10 +82,14 @@ function prepareLivingGeometry(geo) {
   return bounds;
 }
 
-// Smooth C1-continuous GPU character deformation
-export function makeLiving(model) {
+// Smooth C1-continuous GPU character deformation + Fresnel rim lighting
+export function makeLiving(model, opt = {}) {
   const uniforms = [];
   const materials = [];
+  const rimCol = new THREE.Color(opt.rimColor ?? 0x9cb8ee);
+  const rimPower = opt.rimPower ?? 2.65;
+  const rimInt = opt.rimInt ?? 0.38;
+
   model.traverse(o => {
     if (!o.isMesh || !o.geometry.attributes.position) return;
     const { botY, hipY, shoulderY, cx, spanX } = prepareLivingGeometry(o.geometry);
@@ -84,7 +97,8 @@ export function makeLiving(model) {
     materials.push(o.material);
     const u = {
       uTime: { value: 0 }, uWalk: { value: 0 }, uAim: { value: 0 }, uHit: { value: 0 }, uDeath: { value: 0 },
-      uBot: { value: botY }, uHip: { value: hipY }, uShoulder: { value: shoulderY }, uCx: { value: cx }, uSpanX: { value: spanX }
+      uBot: { value: botY }, uHip: { value: hipY }, uShoulder: { value: shoulderY }, uCx: { value: cx }, uSpanX: { value: spanX },
+      uRimColor: { value: rimCol.clone() }, uRimPower: { value: rimPower }, uRimInt: { value: rimInt }
     };
     o.material.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
@@ -107,8 +121,17 @@ export function makeLiving(model) {
           transformed.z += (uAim * 0.06 - uDeath * 0.04) * upperW;
           transformed.x += sin(uTime * 55.0) * uHit * 0.045 * upperW;
         `);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform vec3 uRimColor;
+          uniform float uRimPower, uRimInt, uHit;
+        `)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float fresnelRim = pow(clamp(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), uRimPower);
+          totalEmissiveRadiance += mix(uRimColor, vec3(1.0, 0.28, 0.14), clamp(uHit * 1.4, 0.0, 1.0)) * fresnelRim * (uRimInt + uHit * 0.65);
+        `);
     };
-    o.material.customProgramCacheKey = () => 'living-v2';
+    o.material.customProgramCacheKey = () => 'living-v3-rim';
     uniforms.push(u);
   });
   return {
@@ -118,6 +141,7 @@ export function makeLiving(model) {
         u.uWalk.value = walk; u.uAim.value = aim; u.uHit.value = hit; u.uDeath.value = death;
       }
     },
+    setRim: (hex) => { for (const u of uniforms) u.uRimColor.value.setHex(hex); },
     dispose: () => { for (const m of materials) m.dispose(); }
   };
 }
@@ -202,12 +226,20 @@ function addSandbagClusterTo(ctx, x, z, rotY = 0, baseY = DECK_TOP) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.68, 8, 6), sMat);
     m.scale.set(sx, sy, sz);
     m.position.set(ox, oy, oz);
+    if (i === 2) m.rotation.y = 0.09;
     m.castShadow = true;
     m.receiveShadow = true;
     m.userData.sandbagCluster = cluster;
     g.add(m);
     cluster.meshes.push(m);
     ctx.worldColliders.push(m);
+  }
+  const stakeMat = mat(0x4b3826, 0.92);
+  for (const sz of [-0.45, 0.45]) {
+    const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.05, 5), stakeMat);
+    stake.position.set(0.56, 0.52, sz);
+    stake.rotation.z = -0.08;
+    g.add(stake);
   }
   ctx.root.add(g);
 
@@ -233,6 +265,7 @@ export function damageSandbagCluster(cluster, dmg, hitPos) {
     cluster.colBox.topY = by;
     cluster.colBox.broken = true;
     spawnPooledImpact(new THREE.Vector3(cluster.x, by + 0.4, cluster.z), 0xa89268, 8);
+    spawnDebrisBurst(new THREE.Vector3(cluster.x, by + 0.45, cluster.z), 6, 0x9c8964, 5.5);
   }
 }
 
@@ -241,21 +274,24 @@ function addExplosiveBarrelTo(ctx, x, z) {
   const grp = new THREE.Group();
   grp.position.set(x, DECK_TOP, z);
 
-  const body = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.42, 0.42, 1.15, 10),
-    new THREE.MeshStandardMaterial({ color: 0x9c2c20, roughness: 0.55, metalness: 0.45 })
-  );
-  body.position.y = 0.58;
+  const bodyMat = S.pbr?.barrelMat || new THREE.MeshStandardMaterial({ color: 0x9c2c20, roughness: 0.55, metalness: 0.45 });
+  const rimMat = mat(0x282b2e, 0.48, 0.72);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.15, 12), bodyMat);
+  body.position.y = 0.61;
   body.castShadow = true;
   body.receiveShadow = true;
-  const band = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.435, 0.435, 0.16, 10),
-    new THREE.MeshStandardMaterial({ color: 0xe8c87a, emissive: 0x3a2608, roughness: 0.4, metalness: 0.3 })
-  );
-  band.position.y = 0.78;
+  for (const ry of [0.06, 0.42, 0.80, 1.16]) {
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.425, 0.022, 5, 14), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = ry;
+    grp.add(rim);
+  }
+  const bung = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 8), mat(0xd4a64a, 0.4, 0.78));
+  bung.position.set(0.22, 1.20, 0.08);
+  const slat = box(0.92, 0.06, 0.92, 0x4b3824, 0, 0.03, 0, grp);
   body.userData.explosiveBarrel = b;
-  band.userData.explosiveBarrel = b;
-  grp.add(body, band);
+  slat.userData.explosiveBarrel = b;
+  grp.add(body, bung);
   ctx.root.add(grp);
 
   ctx.worldColliders.push(body);
@@ -330,8 +366,14 @@ function addCoverWall(ctx, x, z, w, h, d, colorOrMat) {
 
 function addSupplyAndMG(ctx, supX, supZ, mgX, mgZ) {
   ctx.supplyPos = { x: supX, z: supZ };
-  ctx.supplyCrate = box(1.3, 0.85, 0.85, 0x4b4130, supX, DECK_TOP + 0.42, supZ, ctx.root, { cast: true, receive: true });
-  box(1.34, 0.12, 0.89, 0x7a653c, supX, DECK_TOP + 0.82, supZ, ctx.root);
+  const crateM = S.pbr?.crateMat || 0x4b4130;
+  ctx.supplyCrate = box(1.36, 0.88, 0.88, crateM, supX, DECK_TOP + 0.44, supZ, ctx.root, { cast: true, receive: true });
+  box(1.40, 0.12, 0.92, 0x323538, supX, DECK_TOP + 0.86, supZ, ctx.root);
+  // Botiquín médico y caja de clips de munición junto al cajón principal
+  box(0.56, 0.34, 0.44, 0xd8d2c4, supX - 0.26, DECK_TOP + 1.08, supZ + 0.12, ctx.root, { cast: true });
+  box(0.24, 0.04, 0.08, 0xb8241c, supX - 0.26, DECK_TOP + 1.26, supZ + 0.12, ctx.root);
+  box(0.08, 0.04, 0.24, 0xb8241c, supX - 0.26, DECK_TOP + 1.26, supZ + 0.12, ctx.root);
+  box(0.48, 0.26, 0.34, crateM, supX + 0.36, DECK_TOP + 1.04, supZ - 0.10, ctx.root, { cast: true });
   ctx.worldColliders.push(ctx.supplyCrate);
   ctx.playerBoxes.push({ minX: supX - 0.9, maxX: supX + 0.9, minZ: supZ - 0.7, maxZ: supZ + 0.7, topY: DECK_TOP + 0.88 });
 
@@ -343,13 +385,26 @@ function addSupplyAndMG(ctx, supX, supZ, mgX, mgZ) {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.05, 6), legMat);
     leg.position.set(lx, 0.5, lz); leg.rotation.z = rz; mgEmplacement.add(leg);
   }
+  // Lata condensadora de vapor y caja lateral de cinta de munición Tipo 24
+  const condCan = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8), mat(0x4b5142, 0.55, 0.62));
+  condCan.position.set(-0.34, 0.14, 0.32);
+  mgEmplacement.add(condCan);
+  box(0.32, 0.24, 0.22, crateM, 0.28, 0.12, 0.42, mgEmplacement);
+
   const mgHead = new THREE.Group();
   mgHead.position.set(0, 1.05, 0);
   mgHead.rotation.y = Math.PI / 2;
   box(0.16, 0.18, 0.56, 0x26292c, 0, 0, 0.08, mgHead, { rough: 0.5, metal: 0.7 });
-  const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.72, 8), mat(0x3a3e40, 0.45, 0.75));
+  const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.72, 10), mat(0x3a3e40, 0.45, 0.75));
   jacket.rotation.x = Math.PI / 2; jacket.position.set(0, 0.02, -0.52); mgHead.add(jacket);
-  const shield = box(0.66, 0.48, 0.04, 0x3b4034, 0, 0.06, -0.22, mgHead, { rough: 0.8, metal: 0.4 });
+  // Asas dobles de disparo + cinta de latón colgante
+  for (const gx of [-0.07, 0.07]) {
+    box(0.028, 0.14, 0.028, 0x5c3a20, gx, 0.03, 0.38, mgHead);
+  }
+  const beltFeed = box(0.28, 0.03, 0.10, mat(0xd4a64a, 0.35, 0.85), 0.18, -0.05, 0.02, mgHead);
+  beltFeed.rotation.z = -0.35;
+  const shieldMat = S.pbr?.armorMat || 0x3b4034;
+  const shield = box(0.72, 0.52, 0.045, shieldMat, 0, 0.08, -0.22, mgHead, { rough: 0.65, metal: 0.48 });
   shield.userData.isMgShield = true;
   ctx.worldColliders.push(shield);
   const mgFlash = new THREE.Mesh(
@@ -364,6 +419,40 @@ function addSupplyAndMG(ctx, supX, supZ, mgX, mgZ) {
   ctx.mgHead = mgHead;
   ctx.mgFlash = mgFlash;
   ctx.playerBoxes.push({ minX: mgX - 0.8, maxX: mgX + 0.6, minZ: mgZ - 0.6, maxZ: mgZ + 0.6, topY: DECK_TOP + 1.25 });
+}
+
+function addBattlefieldPropsTo(ctx, opts = {}) {
+  const crateM = S.pbr?.crateMat || 0x5a452d;
+  const ironM = mat(0x2b2d30, 0.65, 0.62);
+  // Pilas de cajas militares y braseros de guardia
+  for (const [cx, cz, ry] of (opts.crates || [])) {
+    const g = new THREE.Group();
+    g.position.set(cx, DECK_TOP, cz);
+    g.rotation.y = ry || 0;
+    box(0.95, 0.62, 0.72, crateM, 0, 0.31, 0, g, { cast: true, receive: true });
+    box(0.68, 0.46, 0.54, crateM, 0.14, 0.85, -0.05, g, { cast: true });
+    ctx.root.add(g);
+  }
+  for (const [bx, bz] of (opts.braziers || [])) {
+    const bg = new THREE.Group();
+    bg.position.set(bx, DECK_TOP, bz);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.78, 8), ironM);
+    drum.position.y = 0.39;
+    const coals = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 7, 5),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 0.65, 0.16) })
+    );
+    coals.scale.set(1, 0.5, 1);
+    coals.position.y = 0.78;
+    bg.add(drum, coals);
+    ctx.root.add(bg);
+  }
+  if (opts.stele) {
+    const [sx, sz] = opts.stele;
+    const stMat = S.pbr?.wallMat || 0x8a8272;
+    box(0.95, 0.4, 0.95, stMat, sx, DECK_TOP + 0.2, sz, ctx.root, { cast: true });
+    box(0.55, 2.35, 0.28, stMat, sx, DECK_TOP + 1.55, sz, ctx.root, { cast: true });
+  }
 }
 
 function makeWavingFlagMesh(flagMat) {
@@ -681,6 +770,12 @@ function buildBridgeTheater() {
     ctx.fireLights.push({ light: fl, x: fx, y: fy, z: fz });
   }
 
+  addBattlefieldPropsTo(ctx, {
+    crates: [[46, -3.5, 0.25], [22, 3.6, -0.18]],
+    braziers: [[56.2, -3.8], [56.2, 3.8]],
+    stele: [55.2, -4.1]
+  });
+
   S.theaterData.bridge = ctx;
   return ctx;
 }
@@ -762,6 +857,10 @@ function buildPingxingguanTheater() {
     ctx.root.add(fl);
     ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 3.2, z: fz });
   }
+  addBattlefieldPropsTo(ctx, {
+    crates: [[44, 10.5, 0.4], [10, -10.5, -0.3]],
+    braziers: [[36, -9.5], [-10, 9.8]]
+  });
   return ctx;
 }
 
@@ -862,6 +961,10 @@ function buildShanghaiTheater() {
     ctx.root.add(fl);
     ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 2.5, z: fz });
   }
+  addBattlefieldPropsTo(ctx, {
+    crates: [[40, 10.2, -0.2], [24, -10.5, 0.45]],
+    braziers: [[50, -9.8], [32, 9.6]]
+  });
   return ctx;
 }
 
@@ -993,6 +1096,10 @@ function buildShanxiRailTheater() {
     ctx.root.add(fl);
     ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 3.5, z: fz });
   }
+  addBattlefieldPropsTo(ctx, {
+    crates: [[42, -9.2, 0.3], [-16, 10.2, -0.35]],
+    braziers: [[34, 9.5], [-6, -9.5]]
+  });
   return ctx;
 }
 
@@ -1099,6 +1206,10 @@ function buildVictory1945Theater() {
   ctx.root.add(flag);
   ctx.flagMesh = flag;
 
+  addBattlefieldPropsTo(ctx, {
+    crates: [[44, 10.2, 0.25], [26, -10.5, -0.3]],
+    braziers: [[36, -9.6], [12, 9.8]]
+  });
   const goldFill = new THREE.PointLight(0xffb45c, 28, 52, 2);
   goldFill.position.set(-38, DECK_TOP + 10.5, 0);
   ctx.root.add(goldFill);
@@ -1168,6 +1279,8 @@ export function initWorld() {
   S.renderer = renderer;
   S.scene = scene;
   S.camera = camera;
+  S.envMap = createBattlefieldEnvMap(renderer);
+  if (S.envMap) scene.environment = S.envMap;
   S.pbr = createPBRTextures();
   S.postFX = createPostFX(renderer, scene, camera);
 

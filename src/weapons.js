@@ -10,6 +10,7 @@ import {
 import { spawnCrater, spawnFireParticle, spawnMuzzleSmoke, spawnPooledCasing, spawnPooledImpact, spawnPooledTracer } from './pools.js';
 import { createAnimController, hasRiggedAnimations } from './anim.js';
 import { spawnDebrisBurst } from './physics.js';
+import { addChinese29thGear } from './squad.js';
 
 const GREN_HANDLE_GEO = new THREE.CylinderGeometry(0.028, 0.032, 0.28, 6);
 const GREN_HEAD_GEO = new THREE.CylinderGeometry(0.058, 0.058, 0.14, 8);
@@ -202,7 +203,7 @@ export function setupPlayerAvatarMesh() {
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
   if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
   if (S.ASSETS.chinese) {
-    const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8c9274, noCastShadow: true });
+    const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
     S.playerAvatarBody.add(s);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = true;
@@ -210,23 +211,12 @@ export function setupPlayerAvatarMesh() {
     if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
       S.playerAnimCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
     } else {
-      S.playerLiving = makeLiving(s);
+      S.playerLiving = makeLiving(s, { rimColor: 0x9ed2ff, rimInt: 0.34 });
     }
   } else {
     S.playerAvatarBody.add(buildProceduralPlayerFallback());
   }
-  // 29th Army dorsal dadao scabbard with red silk ribbon (红绸)
-  const scb = new THREE.Group();
-  scb.position.set(-0.08, 1.38, -0.22);
-  scb.rotation.set(0.18, 0.08, -0.58);
-  const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.036), mat(0x3a2a1c, 0.85));
-  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.04), mat(0x222428, 0.6, 0.4));
-  hilt.position.y = 0.54;
-  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.014), mat(0xc9261d, 0.75));
-  ribbon.position.set(0.03, 0.42, -0.02);
-  ribbon.rotation.z = -0.35;
-  scb.add(sheath, hilt, ribbon);
-  S.playerAvatarBody.add(scb);
+  addChinese29thGear(S.playerAvatarBody);
 }
 
 export function applyWeaponModels() {
