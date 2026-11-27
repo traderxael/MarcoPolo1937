@@ -8,12 +8,13 @@ import {
 } from './audio.js';
 import { spawnFireParticle, spawnPooledImpact, spawnPooledTracer } from './pools.js';
 import { applyPlayerDamage, spawnArtilleryBlast } from './weapons.js';
+import { speakNarration } from './voice.js';
 
 const _proj = new THREE.Vector3();
 let subTimer = null;
 let flagEndTimer = null;
 
-export function showStorySubtitle(speaker, text, dur = 6.5) {
+export function showStorySubtitle(speaker, text, dur = 6.5, voiceKey = null) {
   const wrap = $('storySub');
   if (!wrap) return;
   if ($('storySpeaker')) $('storySpeaker').textContent = speaker || 'CRÓNICA HISTÓRICA';
@@ -21,6 +22,9 @@ export function showStorySubtitle(speaker, text, dur = 6.5) {
   wrap.classList.add('show');
   clearTimeout(subTimer);
   subTimer = setTimeout(() => wrap.classList.remove('show'), dur * 1000);
+  if (text && !S.cinematic) {
+    speakNarration(voiceKey, text, { dedupe: true, rate: 1.0 });
+  }
 }
 
 export function clearStorySetPieces() {
@@ -141,7 +145,7 @@ function spawnTargetMesh(spec) {
     const sMat = S.pbr ? S.pbr.sandMat : 0x8b7e62;
     const sbMain = box(1.2, 1.05, 3.3, sMat, 0.78, 0.52, 0, g, { cast: true, receive: true });
     const sbFlankL = box(1.4, 0.95, 0.75, sMat, 0.1, 0.48, -1.45, g, { cast: true });
-    const sbFlankR = box(1.4, 0.95, 0.75, sMat, 0.1, 0.48,  1.45, g, { cast: true });
+    const sbFlankR = box(1.4, 0.95, 0.75, sMat, 0.1, 0.48, 1.45, g, { cast: true });
     const legMat = mat(0x282b2e, 0.6, 0.65);
     for (const [lx, lz, rz] of [[-0.45, 0, -0.35], [0.3, -0.4, 0.35], [0.3, 0.4, 0.35]]) {
       const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), legMat);

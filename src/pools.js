@@ -122,6 +122,21 @@ export function spawnFireParticle(pos, hex = 0xff7a22, vy = 2.4, scale = 1.0) {
   });
 }
 
+export function spawnMuzzleSmoke(pos) {
+  if (!fireIM || !pos || S.gfxLevel === 'low') return;
+  for (let k = 0; k < 2; k++) {
+    if (fireParticles.length >= MAX_FIRE) fireParticles.shift();
+    fireParticles.push({
+      pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.06, 0.02, (Math.random() - 0.5) * 0.06)),
+      vel: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.65 + Math.random() * 0.4, (Math.random() - 0.5) * 0.35),
+      color: 0x9aa0a6,
+      life: 0.32 + Math.random() * 0.18,
+      max: 0.5,
+      scale: 0.42 + Math.random() * 0.25
+    });
+  }
+}
+
 export function spawnPooledTracer(a, b, color = 0xffd27a) {
   let slot = null;
   for (const t of tracers) {

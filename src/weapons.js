@@ -3,11 +3,13 @@ import { DECK_TOP, DIFFS, WEAPONS } from './config.js';
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, damageSandbagCluster, fitModel, makeLiving, mat } from './world.js';
 import {
-  noiseBurst, playBandageSound, playDryFire, playExplosion, playHit, playHurt,
-  playMolotovShatter, playMortarWhistle, playParryClang, playReload, playShatter,
+  noiseBurst, playBandageSound, playDryFire, playExplosion, playGunshot, playHit, playHurt,
+  playMolotovShatter, playMortarWhistle, playParryClang, playReload, playReloadStage, playShatter,
   playSupply, tone
 } from './audio.js';
-import { spawnCrater, spawnFireParticle, spawnPooledCasing, spawnPooledImpact, spawnPooledTracer } from './pools.js';
+import { spawnCrater, spawnFireParticle, spawnMuzzleSmoke, spawnPooledCasing, spawnPooledImpact, spawnPooledTracer } from './pools.js';
+import { createAnimController, hasRiggedAnimations } from './anim.js';
+import { spawnDebrisBurst } from './physics.js';
 
 const GREN_HANDLE_GEO = new THREE.CylinderGeometry(0.028, 0.032, 0.28, 6);
 const GREN_HEAD_GEO = new THREE.CylinderGeometry(0.058, 0.058, 0.14, 8);
@@ -83,7 +85,68 @@ export function buildViewModels() {
   flashM.rotation.x = -Math.PI / 2; flashM.position.set(0, 0.02, -0.92); flashM.visible = false; flashM.userData.isFlash = true; mp18.add(flashM);
   mp18.position.set(0.33, -0.31, -0.48); mp18.rotation.y = -0.04; mp18.visible = false; vm.add(mp18);
 
-  S.vmRes = { vm, groups: { rifle, pistol, sword, mp18 }, flashes: { rifle: flashR, pistol: flashP, mp18: flashM } };
+  // Brazos y manos 3D en 1.ª persona (uniforme caqui 29.º Ejército)
+  const arms = buildFirstPersonArms();
+  vm.add(arms);
+
+  S.vmRes = { vm, arms, groups: { rifle, pistol, sword, mp18 }, flashes: { rifle: flashR, pistol: flashP, mp18: flashM } };
+}
+
+function buildFirstPersonArms() {
+  const arms = new THREE.Group();
+  arms.userData.isArms = true;
+  const sleeve = mat(0x5e684b, 0.92);
+  const cuff = mat(0x4b533b, 0.95);
+  const skin = mat(0xc29a72, 0.82);
+
+  // Brazo derecho (empuñadura)
+  const rightArm = new THREE.Group();
+  const rFore = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.105, 0.42), sleeve);
+  rFore.position.set(0.03, -0.04, 0.24);
+  const rCuff = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.112, 0.055), cuff);
+  rCuff.position.set(0.03, -0.04, 0.04);
+  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.088, 0.11), skin);
+  rHand.position.set(0.01, -0.03, -0.03);
+  rightArm.add(rFore, rCuff, rHand);
+  rightArm.position.set(0.36, -0.34, -0.20);
+  rightArm.rotation.set(0.12, 0.14, 0);
+
+  // Brazo izquierdo (guardamanos / apoyo)
+  const leftArm = new THREE.Group();
+  const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.46), sleeve);
+  lFore.position.set(-0.04, -0.03, 0.24);
+  const lCuff = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.108, 0.055), cuff);
+  lCuff.position.set(-0.04, -0.03, 0.02);
+  const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.082, 0.105), skin);
+  lHand.position.set(0.01, -0.01, -0.04);
+  leftArm.add(lFore, lCuff, lHand);
+  leftArm.position.set(0.08, -0.34, -0.58);
+  leftArm.rotation.set(0.14, -0.46, 0.15);
+
+  arms.add(rightArm, leftArm);
+  arms.userData.rightArm = rightArm;
+  arms.userData.leftArm = leftArm;
+  return arms;
+}
+
+export function updateArmsPose(weaponKey) {
+  const arms = S.vmRes?.arms;
+  if (!arms) return;
+  const { leftArm, rightArm } = arms.userData;
+  if (weaponKey === 'pistol') {
+    rightArm.position.set(0.35, -0.36, -0.22);
+    leftArm.position.set(0.24, -0.39, -0.32);
+    leftArm.rotation.set(0.18, -0.25, 0.08);
+    leftArm.visible = true;
+  } else if (weaponKey === 'sword') {
+    rightArm.position.set(0.36, -0.38, -0.24);
+    leftArm.visible = false;
+  } else {
+    rightArm.position.set(0.36, -0.34, -0.20);
+    leftArm.position.set(0.08, -0.34, -0.58);
+    leftArm.rotation.set(0.14, -0.46, 0.15);
+    leftArm.visible = true;
+  }
 }
 
 function buildProceduralPlayerFallback() {
@@ -137,13 +200,18 @@ export function buildPlayerAvatar() {
 export function setupPlayerAvatarMesh() {
   S.playerAvatarBody.clear();
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
+  if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
   if (S.ASSETS.chinese) {
     const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8c9274, noCastShadow: true });
     S.playerAvatarBody.add(s);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = true;
     S.playerAvatarBody.add(sp);
-    S.playerLiving = makeLiving(s);
+    if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
+      S.playerAnimCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
+    } else {
+      S.playerLiving = makeLiving(s);
+    }
   } else {
     S.playerAvatarBody.add(buildProceduralPlayerFallback());
   }
@@ -168,11 +236,16 @@ export function applyWeaponModels() {
     sword: { height: 1.25, dy: 0.5, dx: -0.1 },
     mp18: { height: 0.88, rotY: Math.PI / 2, dz: -0.22, dy: -0.02 }
   };
+  S.vmAnimCtrls = S.vmAnimCtrls || {};
   for (const k of Object.keys(cfgs)) {
     if (!S.ASSETS[k]) continue;
     const cfg = cfgs[k], grp = S.vmRes.groups[k];
     [...grp.children].forEach(c => { if (!c.userData.isFlash) c.visible = false; });
-    grp.add(fitModel(S.ASSETS[k], cfg.height, cfg));
+    const fitted = fitModel(S.ASSETS[k], cfg.height, cfg);
+    grp.add(fitted);
+    if (hasRiggedAnimations(S.ASSETS[k], S.ASSET_ANIMS[k])) {
+      S.vmAnimCtrls[k] = createAnimController(fitted, S.ASSET_ANIMS[k]);
+    }
   }
   setupPlayerAvatarMesh();
 }
@@ -194,6 +267,7 @@ export function spawnArtilleryBlast(x, y, z, posForAudio = true) {
   pl.position.set(x, y + 2.5, z); S.scene.add(pl);
   S.effects.push({ obj: pl, life: 0.42, max: 0.42, light: true, baseInt: 60 });
   if (Math.abs(y - DECK_TOP) < 1.2) spawnCrater(x, DECK_TOP, z, 0.95);
+  spawnDebrisBurst(new THREE.Vector3(x, y + 0.35, z), 7, 0x4d453a, 9.5);
   const d = S.player.pos.distanceTo(new THREE.Vector3(x, y, z));
   S.cameraShake = Math.max(S.cameraShake, Math.max(0.12, 0.65 - d / 55));
   playExplosion(0.38, posForAudio ? new THREE.Vector3(x, y, z) : null);
@@ -209,6 +283,7 @@ export function applyPlayerDamage(rawDmg, fromPos) {
     dmg -= abs;
   }
   S.player.hp -= dmg;
+  S.damagePulse = Math.min(1.0, (S.damagePulse || 0) + 0.72);
   if (S.hooks.flashDamage) S.hooks.flashDamage();
   if (S.hooks.showDirDamage) S.hooks.showDirDamage(fromPos);
   playHurt();
@@ -263,8 +338,10 @@ export function switchWeapon(name) {
     return;
   }
   S.current = name;
-  S.fireTimer = 0; S.reloadTimer = 0; S.meleeSwing = 0; S.aiming = false;
+  S.fireTimer = 0; S.reloadTimer = 0; S.reloadStage = -1; S.meleeSwing = 0; S.aiming = false;
   for (const k in S.vmRes.groups) S.vmRes.groups[k].visible = (k === name);
+  updateArmsPose(name);
+  if (S.vmAnimCtrls?.[name]) S.vmAnimCtrls[name].playOnce('equip', 0.08, 0.25);
   if (S.hooks.showMsg) S.hooks.showMsg(WEAPONS[name].name, 1.1);
   if (S.hooks.updateHUD) S.hooks.updateHUD();
 }
@@ -273,8 +350,11 @@ export function startReload() {
   const w = WEAPONS[S.current];
   if (!S.alive || S.mgMounted || w.melee || S.reloadTimer > 0 || w.ammo >= w.clip || w.reserve <= 0) return;
   S.reloadTimer = w.reload;
+  S.reloadDuration = w.reload;
+  S.reloadStage = 0;
   S.aiming = false;
-  playReload();
+  playReloadStage(0);
+  if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].playOnce('reload', 0.08, w.reload);
   if (S.hooks.showMsg) S.hooks.showMsg('RECARGANDO…', w.reload);
 }
 
@@ -585,8 +665,11 @@ export function fireMG() {
   S.bloomHoldTimer = 0.14;
   if (S.mgHeat >= 1.0) { S.mgOverheated = true; if (S.hooks.showMsg) S.hooks.showMsg('¡CAÑÓN SOBRECALENTADO!', 1.4); }
   S.recoil = 0.55;
-  noiseBurst(0.08, 0.34, 1950);
-  if (S.mgFlash) { S.mgFlash.visible = true; S.flashTimer = 0.05; S.mgFlash.updateWorldMatrix(true, false); }
+  playGunshot('mg');
+  if (S.mgFlash) {
+    S.mgFlash.visible = true; S.flashTimer = 0.05; S.mgFlash.updateWorldMatrix(true, false);
+    spawnMuzzleSmoke(S.mgFlash.getWorldPosition(new THREE.Vector3()));
+  }
   spawnPooledCasing();
   S.stats.shots++;
   S.raycaster.setFromCamera(new THREE.Vector2((Math.random() - 0.5) * 0.028, (Math.random() - 0.5) * 0.028), S.camera);
@@ -622,9 +705,10 @@ export function shoot() {
   }
   if (w.melee) noiseBurst(0.09, 0.18, 900);
   else {
-    noiseBurst(0.10, S.current === 'mp18' ? 0.25 : 0.34, S.current === 'mp18' ? 2250 : 1950);
-    if (S.current === 'rifle' || S.current === 'mp18') tone(S.current === 'mp18' ? 175 : 145, 0.05, 0.11, 'sawtooth', 62);
+    playGunshot(S.current);
+    spawnMuzzleSmoke(muzzlePos());
   }
+  if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].playOnce('fire', 0.04, 0.15);
   if (S.thirdPerson && S.playerAvatar.visible && !w.melee) {
     S.avatarFlash.visible = true; S.flashTimer = 0.048;
   } else {

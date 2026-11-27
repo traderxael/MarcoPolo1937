@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { DECK_TOP, SQUAD_ORDERS } from './config.js';
 import { $, S } from './state.js';
 import { fitModel, makeLiving, mat } from './world.js';
+import { createAnimController, hasRiggedAnimations } from './anim.js';
 import { noiseBurst, playChargeBugle, playRadioChirp } from './audio.js';
+import { speakNarration } from './voice.js';
 import { spawnPooledTracer } from './pools.js';
 
 function addDadaoBackScabbard(parent) {
@@ -41,11 +43,15 @@ export function applySquadModels() {
   ];
   specs.forEach((spSpec, i) => {
     const wrap = new THREE.Group();
-    let living = null;
+    let living = null, animCtrl = null;
     if (S.ASSETS.chinese) {
       const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8a8d70, noCastShadow: true });
       wrap.add(s);
-      living = makeLiving(s);
+      if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
+        animCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
+      } else {
+        living = makeLiving(s);
+      }
     } else {
       wrap.add(buildProceduralDefender());
     }
@@ -66,6 +72,7 @@ export function applySquadModels() {
     S.defenders.push({
       s: wrap,
       living,
+      animCtrl,
       fallen: spSpec.fallen,
       baseYaw: wrap.rotation.y,
       homeX: spSpec.x,
@@ -125,6 +132,13 @@ export function setSquadOrder(order) {
   });
   if (order === 'advance') playChargeBugle();
   else playRadioChirp();
+  const squadLines = {
+    cover: '¡Recibido! Tomando cobertura tras los sacos de arena.',
+    advance: '¡A la carga! Avanzando por el puente, cubridnos.',
+    hold: '¡Entendido! Mantendremos la posición a toda costa.',
+    focus: '¡Fuego concentrado sobre el objetivo prioritario!'
+  };
+  if (!S.cinematic) speakNarration(`squad_${order}`, squadLines[order] || info.label, { priority: 'radio', rate: 1.04 });
   if (S.hooks.showMsg) S.hooks.showMsg(`${info.zh} · ESCUADRÓN: ${info.label.toUpperCase()}`, 1.4);
   if (S.hooks.toggleSquadWheel) S.hooks.toggleSquadWheel(false);
 }
@@ -154,10 +168,11 @@ export function updateSquad(dt, t) {
   const fireInterval = ordSpec.fireRate;
 
   for (const d of S.defenders) {
-    if (!d.living) continue;
-    d.living.time(t + d.phase);
+    if (!d.living && !d.animCtrl) continue;
+    if (d.living) d.living.time(t + d.phase);
     if (d.fallen) {
-      d.living.set(0, 0, 0, 1);
+      if (d.living) d.living.set(0, 0, 0, 1);
+      if (d.animCtrl) { d.animCtrl.fadeTo('death', 0.1, false); d.animCtrl.update(dt); }
       continue;
     }
 
@@ -188,7 +203,12 @@ export function updateSquad(dt, t) {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       d.s.rotation.y += diff * Math.min(1, dt * 4);
-      d.living.set(moving ? 0.9 : 0, 0.9 + d.fireAnim * 1.2, 0, 0);
+      if (d.living) d.living.set(moving ? 0.9 : 0, 0.9 + d.fireAnim * 1.2, 0, 0);
+      if (d.animCtrl) {
+        if (d.fireAnim > 0.1 && d.animCtrl.has('fire')) d.animCtrl.playOnce('fire', 0.05, 0.2);
+        else d.animCtrl.fadeTo(moving ? 'walk' : 'aim', 0.14);
+        d.animCtrl.update(dt);
+      }
       d.fireT -= dt;
       if (d.fireT <= 0 && !S.cinematic) {
         d.fireT = fireInterval + Math.random() * 0.9;
@@ -214,7 +234,11 @@ export function updateSquad(dt, t) {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       d.s.rotation.y += diff * Math.min(1, dt * 4);
-      d.living.set(moving ? 0.9 : 0, 0.95, 0, 0);
+      if (d.living) d.living.set(moving ? 0.9 : 0, 0.95, 0, 0);
+      if (d.animCtrl) {
+        d.animCtrl.fadeTo(moving ? 'walk' : 'aim', 0.14);
+        d.animCtrl.update(dt);
+      }
       d.fireT -= dt;
       if (d.fireT <= 0 && !S.cinematic) {
         d.fireT = fireInterval + Math.random();
@@ -226,7 +250,11 @@ export function updateSquad(dt, t) {
         if (S.hooks.damageTankette) S.hooks.damageTankette(10, false, to, '29.º Ejército', null, 'hull');
       }
     } else {
-      d.living.set(moving ? 0.9 : 0, 0, 0, 0);
+      if (d.living) d.living.set(moving ? 0.9 : 0, 0, 0, 0);
+      if (d.animCtrl) {
+        d.animCtrl.fadeTo(moving ? 'walk' : 'idle', 0.16);
+        d.animCtrl.update(dt);
+      }
       d.s.rotation.y = d.baseYaw + Math.sin(t * 0.65 + d.phase) * 0.14;
     }
   }

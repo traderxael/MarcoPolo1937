@@ -165,16 +165,16 @@ export const COMMANDER_PORTRAITS = [
 ];
 
 export const CHAPTER_ATMOSPHERE = [
-  { skyTop: 0x060b18, skyHor: 0x141d34, fog: 0x0d1424, moon: 0xc8d6ff, fogDens: 0.0046, glow: 0x1b2742, wet: false }, // 0 Lugouqiao
-  { skyTop: 0x121528, skyHor: 0x3c2c38, fog: 0x16192b, moon: 0xd8dcff, fogDens: 0.0052, glow: 0x523224, wet: false }, // 1 Wanping
-  { skyTop: 0x040914, skyHor: 0x0e1828, fog: 0x080f1c, moon: 0x9eb8ec, fogDens: 0.0062, glow: 0x14223a, wet: true }, // 2 Railway night rain
-  { skyTop: 0x1d1118, skyHor: 0x5c2b22, fog: 0x26171d, moon: 0xffc2a8, fogDens: 0.0050, glow: 0x7a321c, wet: false }, // 3 Nanyuan
-  { skyTop: 0x252a36, skyHor: 0x786248, fog: 0x3a3228, moon: 0xffe4b8, fogDens: 0.0044, glow: 0x8c6838, wet: false }, // 4 Pingxingguan Shanxi
-  { skyTop: 0x0c0910, skyHor: 0x6b2218, fog: 0x241212, moon: 0xffb080, fogDens: 0.0052, glow: 0x9e3418, wet: false }, // 5 Shanghai Sihang
-  { skyTop: 0x2c3b4c, skyHor: 0x9c7b52, fog: 0x4a3d30, moon: 0xffe3b0, fogDens: 0.0040, glow: 0xc98c44, wet: false }, // 6 Taierzhuang
-  { skyTop: 0x0a101a, skyHor: 0x342420, fog: 0x18151c, moon: 0xffc89a, fogDens: 0.0048, glow: 0xa43a1a, wet: false }, // 7 Zhengtai 100 Regiments
-  { skyTop: 0x0b161c, skyHor: 0x263b3e, fog: 0x162428, moon: 0xb8d4dc, fogDens: 0.0064, glow: 0x2a4d4c, wet: true }, // 8 Changsha rain
-  { skyTop: 0x182644, skyHor: 0xd48546, fog: 0x3c2c26, moon: 0xffe6b8, fogDens: 0.0038, glow: 0xf09a44, wet: false }  // 9 Victory 1945
+  { skyTop: 0x060b18, skyHor: 0x141d34, fog: 0x0d1424, moon: 0xc8d6ff, fogDens: 0.0046, glow: 0x1b2742, wet: false, gradeTint: 0xaec4ec, gradeSat: 0.94 }, // 0 Lugouqiao
+  { skyTop: 0x121528, skyHor: 0x3c2c38, fog: 0x16192b, moon: 0xd8dcff, fogDens: 0.0052, glow: 0x523224, wet: false, gradeTint: 0xd4c2d8, gradeSat: 0.98 }, // 1 Wanping
+  { skyTop: 0x040914, skyHor: 0x0e1828, fog: 0x080f1c, moon: 0x9eb8ec, fogDens: 0.0062, glow: 0x14223a, wet: true,  gradeTint: 0x9ab8e4, gradeSat: 0.88 }, // 2 Railway night rain
+  { skyTop: 0x1d1118, skyHor: 0x5c2b22, fog: 0x26171d, moon: 0xffc2a8, fogDens: 0.0050, glow: 0x7a321c, wet: false, gradeTint: 0xf4bfa4, gradeSat: 1.02 }, // 3 Nanyuan
+  { skyTop: 0x252a36, skyHor: 0x786248, fog: 0x3a3228, moon: 0xffe4b8, fogDens: 0.0044, glow: 0x8c6838, wet: false, gradeTint: 0xf0d6ae, gradeSat: 0.96 }, // 4 Pingxingguan Shanxi
+  { skyTop: 0x0c0910, skyHor: 0x6b2218, fog: 0x241212, moon: 0xffb080, fogDens: 0.0052, glow: 0x9e3418, wet: false, gradeTint: 0xffb89a, gradeSat: 1.06 }, // 5 Shanghai Sihang
+  { skyTop: 0x2c3b4c, skyHor: 0x9c7b52, fog: 0x4a3d30, moon: 0xffe3b0, fogDens: 0.0040, glow: 0xc98c44, wet: false, gradeTint: 0xf5d6a8, gradeSat: 1.04 }, // 6 Taierzhuang
+  { skyTop: 0x0a101a, skyHor: 0x342420, fog: 0x18151c, moon: 0xffc89a, fogDens: 0.0048, glow: 0xa43a1a, wet: false, gradeTint: 0xebbca2, gradeSat: 0.95 }, // 7 Zhengtai 100 Regiments
+  { skyTop: 0x0b161c, skyHor: 0x263b3e, fog: 0x162428, moon: 0xb8d4dc, fogDens: 0.0064, glow: 0x2a4d4c, wet: true,  gradeTint: 0xa6cfd2, gradeSat: 0.86 }, // 8 Changsha rain
+  { skyTop: 0x182644, skyHor: 0xd48546, fog: 0x3c2c26, moon: 0xffe6b8, fogDens: 0.0038, glow: 0xf09a44, wet: false, gradeTint: 0xffe0aa, gradeSat: 1.12 }  // 9 Victory 1945
 ];
 
 export const WAVES = [5, 7, 8, 10];

@@ -4,6 +4,7 @@ import { S } from './state.js';
 import { createPBRTextures, makeBannerMaterial, makeROCFlagMaterial } from './textures.js';
 import { createPostFX } from './postfx.js';
 import { initPools, spawnFireParticle, spawnPooledImpact } from './pools.js';
+import { cloneSkinnedModel } from './anim.js';
 
 export const mat = (color, rough = 0.95, metal = 0.02) => {
   const k = `${color}_${rough}_${metal}`;
@@ -28,7 +29,7 @@ export function box(w, h, d, colorOrMat, x, y, z, parent = S.scene, opts = {}) {
 }
 
 export function fitModel(src, targetLongest, opt = {}) {
-  const m = src.clone(true);
+  const m = cloneSkinnedModel(src);
   const bb0 = new THREE.Box3().setFromObject(m);
   const size = bb0.getSize(new THREE.Vector3());
   const longest = Math.max(size.x, size.y, size.z) || 1;
@@ -452,6 +453,9 @@ export function setChapterAtmosphere(ch) {
     S.skyDome.material.uniforms.uGlow.value.setHex(pal.glow);
   }
   if (S.pbr) S.pbr.setRainWetness(Boolean(pal.wet || ch === 2 || ch === 8));
+  if (S.postFX?.setLook) {
+    S.postFX.setLook({ tint: pal.gradeTint ?? 0xffffff, sat: pal.gradeSat ?? 1.0 });
+  }
 }
 
 function buildBridgeTheater() {
@@ -1234,11 +1238,98 @@ export function initWorld() {
   scene.add(S.flareLight);
 
   buildSkyDome();
+  buildSkyTheatre(scene);
   activateTheater('bridge');
   initPools();
 
   S.player.pos.set(34, DECK_TOP + 1.7, 0);
   camera.position.copy(S.player.pos);
+}
+
+function buildSkyTheatre(scene) {
+  const grp = new THREE.Group();
+  const beams = [];
+  const beamGeo = new THREE.ConeGeometry(8.5, 130, 12, 1, true);
+  beamGeo.translate(0, 65, 0);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xaec8ff,
+    transparent: true,
+    opacity: 0.085,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  for (const [bx, bz, ph] of [[-95, -55, 0.2], [75, -72, 1.9], [-18, 88, 3.6]]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(bx, 1, bz);
+    const cone = new THREE.Mesh(beamGeo, beamMat);
+    pivot.add(cone);
+    grp.add(pivot);
+    beams.push({ pivot, ph });
+  }
+
+  // Escuadrilla de bombarderos lejanos
+  const planeMat = new THREE.MeshBasicMaterial({ color: 0x0b0e14 });
+  const planes = [];
+  const flight = new THREE.Group();
+  for (const [ox, oy, oz] of [[0, 0, 0], [-9, 1.2, -7], [-9, -0.8, 7]]) {
+    const p = new THREE.Group();
+    const fuse = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.45, 0.65), planeMat);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 6.2), planeMat);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 1.8), planeMat);
+    tail.position.set(-1.8, 0.35, 0);
+    p.add(fuse, wing, tail);
+    p.position.set(ox, oy, oz);
+    flight.add(p);
+    planes.push(p);
+  }
+  flight.position.set(-140, 56, -48);
+  grp.add(flight);
+
+  // Flak antiaéreo en el cielo
+  const flakGeo = new THREE.SphereGeometry(2.6, 7, 5);
+  const flakMeshes = [];
+  for (let i = 0; i < 4; i++) {
+    const fm = new THREE.Mesh(
+      flakGeo,
+      new THREE.MeshBasicMaterial({ color: 0xffa64a, transparent: true, opacity: 0, depthWrite: false })
+    );
+    fm.visible = false;
+    grp.add(fm);
+    flakMeshes.push({ mesh: fm, life: 0, cd: 1.5 + i * 1.4 });
+  }
+
+  // Brasas / cenizas flotantes
+  const ec = 130, epos = new Float32Array(ec * 3);
+  for (let i = 0; i < ec; i++) {
+    epos[i * 3] = (Math.random() - 0.5) * 130;
+    epos[i * 3 + 1] = 2 + Math.random() * 18;
+    epos[i * 3 + 2] = (Math.random() - 0.5) * 42;
+  }
+  const eGeo = new THREE.BufferGeometry();
+  eGeo.setAttribute('position', new THREE.BufferAttribute(epos, 3));
+  const embers = new THREE.Points(eGeo, new THREE.PointsMaterial({
+    color: 0xff8a3c, size: 0.18, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  }));
+  grp.add(embers);
+
+  // Bruma baja sobre río / ruinas
+  const mistMat = new THREE.MeshBasicMaterial({
+    color: 0x8ea0b8, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide
+  });
+  const mistGeo = new THREE.PlaneGeometry(140, 28);
+  mistGeo.rotateX(-Math.PI / 2);
+  const mists = [];
+  for (const [mx, my, mz] of [[-12, 2.2, -14], [14, 2.6, 15]]) {
+    const mm = new THREE.Mesh(mistGeo, mistMat);
+    mm.position.set(mx, my, mz);
+    grp.add(mm);
+    mists.push({ mesh: mm, baseX: mx });
+  }
+
+  scene.add(grp);
+  S.skyTheatre = { grp, beams, flight, flakMeshes, embers, mists };
 }
 
 export function getFloorY(px, pz) {
@@ -1295,6 +1386,51 @@ export function updateWorld(dt, t) {
     wf.light.intensity = 10 + Math.sin(t * 9 + wf.x) * 3.5;
     if (S.gfxLevel !== 'low' && Math.random() < dt * 8) {
       spawnFireParticle(new THREE.Vector3(wf.x + (Math.random() - 0.5) * 1.4, wf.y, wf.z + (Math.random() - 0.5) * 1.4), 0xff7722, 2.0, 0.85);
+    }
+  }
+  const st = S.skyTheatre;
+  if (st && st.grp.visible) {
+    for (const b of st.beams) {
+      b.pivot.rotation.z = Math.sin(t * 0.28 + b.ph) * 0.42;
+      b.pivot.rotation.x = Math.cos(t * 0.21 + b.ph) * 0.28;
+    }
+    st.flight.position.x += dt * 11.5;
+    if (st.flight.position.x > 165) {
+      st.flight.position.x = -165;
+      st.flight.position.z = -58 + Math.random() * 36;
+    }
+    for (const fl of st.flakMeshes) {
+      if (fl.life > 0) {
+        fl.life -= dt;
+        const frac = Math.max(0, fl.life / 0.55);
+        fl.mesh.material.opacity = frac * 0.78;
+        fl.mesh.scale.setScalar(1.0 + (1 - frac) * 1.6);
+        if (fl.life <= 0) fl.mesh.visible = false;
+      } else {
+        fl.cd -= dt;
+        if (fl.cd <= 0) {
+          fl.cd = 2.2 + Math.random() * 3.6;
+          fl.life = 0.55;
+          fl.mesh.position.set(
+            st.flight.position.x + (Math.random() - 0.5) * 32,
+            st.flight.position.y + (Math.random() - 0.5) * 14,
+            st.flight.position.z + (Math.random() - 0.5) * 24
+          );
+          fl.mesh.visible = true;
+        }
+      }
+    }
+    const eAttr = st.embers.geometry.attributes.position;
+    for (let i = 0; i < eAttr.count; i++) {
+      let y = eAttr.getY(i) + dt * (1.1 + (i % 5) * 0.22);
+      let x = eAttr.getX(i) + Math.sin(t * 0.8 + i) * dt * 0.7;
+      if (y > 22) y = 2.0;
+      if (x > 65) x = -65; else if (x < -65) x = 65;
+      eAttr.setXY(i, x, y);
+    }
+    eAttr.needsUpdate = true;
+    for (let i = 0; i < st.mists.length; i++) {
+      st.mists[i].mesh.position.x = st.mists[i].baseX + Math.sin(t * 0.18 + i * 2) * 10;
     }
   }
 }

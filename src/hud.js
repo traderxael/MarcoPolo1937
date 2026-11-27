@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { COMMANDER_PORTRAITS, MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFINGS, WEAPONS } from './config.js';
 import { $, S, addScore } from './state.js';
 import { playMedalSound, playRadioChirp, playStreakSound, playSupply } from './audio.js';
+import { speakNarration } from './voice.js';
 
 const damageNumbers = [];
 const _dmgProjVec = new THREE.Vector3();
@@ -63,7 +64,7 @@ export function renderCommanderPortrait(containerId, chapterIdx) {
   }
 }
 
-export function showRadio(sender, text, dur = 5.5) {
+export function showRadio(sender, text, dur = 5.5, voiceKey = null) {
   if (!$('radioBox')) return;
   $('radioSender').textContent = sender;
   $('radioTxt').textContent = text;
@@ -73,6 +74,9 @@ export function showRadio(sender, text, dur = 5.5) {
   }
   $('radioBox').style.opacity = '1';
   playRadioChirp();
+  if (text && !S.cinematic) {
+    speakNarration(voiceKey, text, { dedupe: true, priority: 'radio', rate: 1.02 });
+  }
   clearTimeout(showRadio._t);
   showRadio._t = setTimeout(() => { $('radioBox').style.opacity = '0'; }, dur * 1000);
 }

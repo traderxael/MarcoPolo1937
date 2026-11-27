@@ -41,18 +41,41 @@ uniform float uStrength;
 uniform float uVignette;
 uniform float uGrain;
 uniform float uTime;
+uniform vec3 uTint;
+uniform float uSat;
+uniform float uCineMix;
+uniform float uChroma;
 varying vec2 vUv;
 
 void main() {
-  vec3 col = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uStrength;
+  vec3 col;
+  if (uChroma > 0.001) {
+    vec2 dir = (vUv - 0.5) * uChroma * 0.009;
+    col.r = texture2D(tScene, vUv + dir).r;
+    col.g = texture2D(tScene, vUv).g;
+    col.b = texture2D(tScene, vUv - dir).b;
+  } else {
+    col = texture2D(tScene, vUv).rgb;
+  }
+  col += texture2D(tBloom, vUv).rgb * uStrength;
+
+  float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+  col = mix(vec3(luma), col, uSat);
+  col *= mix(vec3(1.0), uTint, 0.34);
+
+  if (uCineMix > 0.001) {
+    vec3 sepia = vec3(luma * 1.08, luma * 0.94, luma * 0.74);
+    col = mix(col, sepia, uCineMix);
+  }
   if (uVignette > 0.001) {
     vec2 d = vUv - 0.5;
     float vig = smoothstep(0.32, 0.92, dot(d, d) * 1.85);
-    col *= (1.0 - vig * uVignette);
+    col *= (1.0 - vig * (uVignette + uCineMix * 0.14));
   }
-  if (uGrain > 0.001) {
+  float gAmp = uGrain + uCineMix * 0.018;
+  if (gAmp > 0.001) {
     float n = fract(sin(dot(vUv * 1000.0 + uTime * 17.3, vec2(12.9898, 78.233))) * 43758.5453);
-    col += (n - 0.5) * uGrain;
+    col += (n - 0.5) * gAmp;
   }
   gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
   #include <tonemapping_fragment>
@@ -91,7 +114,11 @@ export function createPostFX(renderer, scene, camera) {
       uStrength: { value: 0.34 },
       uVignette: { value: 0.22 },
       uGrain: { value: 0.015 },
-      uTime: { value: 0 }
+      uTime: { value: 0 },
+      uTint: { value: new THREE.Color(0xffffff) },
+      uSat: { value: 1.0 },
+      uCineMix: { value: 0.0 },
+      uChroma: { value: 0.0 }
     },
     vertexShader: FULL_VS,
     fragmentShader: COMP_FS,
@@ -209,5 +236,12 @@ export function createPostFX(renderer, scene, camera) {
     renderer.render(fsScene, fsCam);
   }
 
-  return { render, resize, setQuality };
+  function setLook({ tint, sat, cineMix, chroma } = {}) {
+    if (tint !== undefined) compMat.uniforms.uTint.value.setHex(tint);
+    if (sat !== undefined) compMat.uniforms.uSat.value = sat;
+    if (cineMix !== undefined) compMat.uniforms.uCineMix.value = cineMix;
+    if (chroma !== undefined) compMat.uniforms.uChroma.value = chroma;
+  }
+
+  return { render, resize, setQuality, setLook };
 }

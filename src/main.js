@@ -7,12 +7,14 @@ import {
 } from './config.js';
 import { $, S, addScore, loadRecords, saveRecords, unlockMedal } from './state.js';
 import { clearPools, updatePools } from './pools.js';
+import { clearPhysicsBodies, updatePhysics } from './physics.js';
+import { speakNarration, stopNarration } from './voice.js';
 import {
   activateTheater, applyWorldModels, damageSandbagCluster, getFloorY, initWorld,
   resetWorldProps, resolvePlayerCollision, setChapterAtmosphere, updateWorld
 } from './world.js';
 import {
-  initAudio, noiseBurst, playWaveHorn, syncAmbientVolume,
+  initAudio, noiseBurst, playFootstep, playReloadStage, playWaveHorn, syncAmbientVolume,
   toggleMute, tone, updateAudioListener, updateMusic
 } from './audio.js';
 import { applySquadModels, resetSquadPositions, setDefenderPos, setSquadAnchors, setSquadOrder, updateSquad } from './squad.js';
@@ -194,6 +196,7 @@ function applyGraphics(level) {
   applyPixelSize();
   if (S.postFX) S.postFX.setQuality(level);
   if (S.rainPoints) S.rainPoints.visible = (S.rainActive && S.gfxLevel !== 'low');
+  if (S.skyTheatre) S.skyTheatre.grp.visible = (level !== 'low');
 }
 
 // ---------- input: keyboard, mouse, pointer lock & gamepad ----------
@@ -242,15 +245,21 @@ addEventListener('keydown', e => {
   if (e.code === 'Digit4' && !S.mgMounted) switchWeapon('mp18');
   if (e.code === 'KeyR' && !S.mgMounted) startReload();
   if (e.code === 'KeyQ' && S.alive && !S.paused && !S.mgMounted && !e.repeat) {
+    if (S.mouseDownRight && !WEAPONS[S.current].melee) return;
     if (S.current === 'sword') triggerParryOrHeavy();
     else if (!WEAPONS[S.current].melee && S.reloadTimer <= 0) S.aiming = !S.aiming;
+  }
+  if (e.code === 'KeyZ' && S.alive && !S.paused && !S.mgMounted && !e.repeat) {
+    S.leanToggle = S.leanToggle === -1 ? 0 : -1;
   }
   if (e.code === 'KeyC' && S.alive && !S.paused && !S.mgMounted && !e.repeat) {
     S.crouching = !S.crouching;
     if ($('crouchTag')) $('crouchTag').textContent = S.crouching ? '[AGACHADO]' : '';
   }
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
-  if (e.code === 'KeyE' && S.alive && !S.paused && !e.repeat) tryUseSupply();
+  if (e.code === 'KeyE' && S.alive && !S.paused && !e.repeat) {
+    if (!(S.mouseDownRight && !S.mgMounted && !WEAPONS[S.current].melee)) tryUseSupply();
+  }
   if (e.code === 'KeyG' && S.alive && !S.paused && !e.repeat) throwGrenade();
   if (e.code === 'KeyX' && S.alive && !S.paused && !e.repeat) throwMolotov();
   if (e.code === 'KeyH' && S.alive && !S.paused && !e.repeat) useBandage();
@@ -261,7 +270,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { S.keys[e.code] = false; });
 addEventListener('blur', () => {
   for (const k in S.keys) S.keys[k] = false;
-  S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.aiming = false;
+  S.mouseDownLeft = false; S.mouseDownRight = false; S.gpFiring = false; S.touchFiring = false; S.aiming = false; S.leanToggle = 0;
 });
 addEventListener('contextmenu', e => e.preventDefault());
 
@@ -278,6 +287,9 @@ addEventListener('mousemove', e => {
   const step = 0.0019 * S.mouseSens * sensMult;
   S.targetYaw -= dx * step;
   S.targetPitch -= dy * step;
+  const swayGain = S.aiming ? 0.00018 : 0.00042;
+  S.vmSwayX = Math.max(-0.032, Math.min(0.032, (S.vmSwayX || 0) - dx * swayGain));
+  S.vmSwayY = Math.max(-0.028, Math.min(0.028, (S.vmSwayY || 0) + dy * swayGain));
   if (S.mgMounted) {
     S.targetYaw = Math.max(Math.PI / 2 - 0.85, Math.min(Math.PI / 2 + 0.85, S.targetYaw));
     S.targetPitch = Math.max(-0.35, Math.min(0.35, S.targetPitch));
@@ -295,6 +307,7 @@ addEventListener('mousedown', e => {
   }
   if (e.button === 0) { S.mouseDownLeft = true; if (!S.mgMounted) shoot(); }
   if (e.button === 2 && !S.mgMounted) {
+    S.mouseDownRight = true;
     if (S.current === 'sword') triggerParryOrHeavy();
     else if (!WEAPONS[S.current].melee && S.reloadTimer <= 0) S.aiming = true;
   }
@@ -302,7 +315,7 @@ addEventListener('mousedown', e => {
 
 addEventListener('mouseup', e => {
   if (e.button === 0) S.mouseDownLeft = false;
-  if (e.button === 2) S.aiming = false;
+  if (e.button === 2) { S.mouseDownRight = false; S.aiming = false; }
 });
 
 addEventListener('wheel', e => {
@@ -414,13 +427,44 @@ function pollGamepad(dt) {
 }
 
 // ---------- cinematics & chapter flow ----------
+function clearCinematicScene() {
+  if (S.cineSceneMixer) {
+    S.cineSceneMixer.stopAllAction();
+    S.cineSceneMixer = null;
+  }
+  if (S.cineScene) {
+    S.scene.remove(S.cineScene);
+    S.cineScene = null;
+  }
+}
+
 function startCinematic(type, onDone) {
   const scr = CINE_SCRIPTS[type];
   if (!scr) { if (onDone) onDone(); return; }
-  S.cinematic = { type, t: 0, dur: scr.dur, shots: scr.shots, onDone, triggered: {} };
+  clearCinematicScene();
+  S.cinematic = { type, t: 0, dur: scr.dur, shots: scr.shots, onDone, triggered: {}, lastShotIdx: -1 };
   S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false;
   S.vmRes.vm.visible = false;
   S.playerAvatar.visible = false;
+  const sceneUrl = S.manifestLock?.scenes?.[type];
+  if (sceneUrl) {
+    const cineLoader = new GLTFLoader();
+    cineLoader.setMeshoptDecoder(MeshoptDecoder);
+    cineLoader.loadAsync(sceneUrl).then(gltf => {
+      if (!S.cinematic || S.cinematic.type !== type) return;
+      S.cineScene = gltf.scene;
+      S.scene.add(S.cineScene);
+      if (gltf.animations && gltf.animations.length > 0) {
+        S.cineSceneMixer = new THREE.AnimationMixer(S.cineScene);
+        for (const clip of gltf.animations) {
+          const act = S.cineSceneMixer.clipAction(clip);
+          act.setLoop(THREE.LoopOnce, 1);
+          act.clampWhenFinished = true;
+          act.play();
+        }
+      }
+    }).catch(e => console.warn('Escena Blender no cargada:', sceneUrl, e));
+  }
   const vid = $('cineVideo');
   const videoUrl = S.manifestLock?.videos?.[type];
   if (vid) {
@@ -446,6 +490,8 @@ function endCinematic() {
   if (!S.cinematic) return;
   const done = S.cinematic.onDone;
   S.cinematic = null;
+  stopNarration();
+  clearCinematicScene();
   const vid = $('cineVideo');
   if (vid) {
     vid.pause();
@@ -471,9 +517,14 @@ function updateCinematic(dt) {
   const cin = S.cinematic;
   if (!cin) return;
   cin.t += dt;
+  if (S.cineSceneMixer) S.cineSceneMixer.update(dt);
   const t = Math.min(cin.t, cin.dur);
-  let active = cin.shots[cin.shots.length - 1];
-  for (const s of cin.shots) { if (t >= s.t0 && t <= s.t1) { active = s; break; } }
+  let shotIdx = cin.shots.length - 1;
+  let active = cin.shots[shotIdx];
+  for (let i = 0; i < cin.shots.length; i++) {
+    const sh = cin.shots[i];
+    if (t >= sh.t0 && t <= sh.t1) { active = sh; shotIdx = i; break; }
+  }
   const u = Math.max(0, Math.min(1, (t - active.t0) / Math.max(0.01, active.t1 - active.t0)));
   const s = u * u * (3 - 2 * u);
   S.camera.position.set(
@@ -489,6 +540,11 @@ function updateCinematic(dt) {
   if ($('cineTag')) $('cineTag').textContent = active.tag;
   if ($('cineZh')) $('cineZh').textContent = active.zh;
   if ($('cineSub')) $('cineSub').textContent = active.sub;
+  if (cin.lastShotIdx !== shotIdx) {
+    cin.lastShotIdx = shotIdx;
+    const vKey = shotIdx === 0 ? cin.type : `${cin.type}_${shotIdx}`;
+    speakNarration(vKey, active.sub, { dedupe: true });
+  }
   if (active.events) {
     active.events.forEach((ev, idx) => {
       const key = active.t0 + '_' + idx;
@@ -517,12 +573,17 @@ function clearActiveEntities() {
   S.flyingHelmets.forEach(h => S.scene.remove(h.mesh)); S.flyingHelmets.length = 0;
   if ($('grenadeWarn')) $('grenadeWarn').classList.remove('show');
 
-  S.enemies.forEach(e => { if (e.userData.living) e.userData.living.dispose(); S.scene.remove(e); });
+  S.enemies.forEach(e => {
+    if (e.userData.living) e.userData.living.dispose();
+    if (e.userData.animCtrl) e.userData.animCtrl.dispose();
+    S.scene.remove(e);
+  });
   S.enemies.length = 0; S.enemyHitboxes.length = 0;
   S.effects.forEach(f => { S.scene.remove(f.obj); if (!f.sharedGeo && f.obj.geometry) f.obj.geometry.dispose(); if (f.obj.material) f.obj.material.dispose(); });
   S.effects.length = 0;
   clearStorySetPieces();
   clearPools();
+  clearPhysicsBodies();
   clearLootDrops();
 }
 
@@ -576,7 +637,7 @@ function startWave(n) {
       if (n + 1 >= 5) unlockMedal('survivor_w5');
     }
     showWaveBanner(`无尽抗战 · OLEADA ${n + 1}`, `RESISTENCIA SIN FIN · ${S.toSpawn} ATACANTES`);
-    if (n === 0 || ch === 2) showRadio(WAVE_RADIOS[ch][0], WAVE_RADIOS[ch][1], 5.5);
+    if (n === 0 || ch === 2) showRadio(WAVE_RADIOS[ch][0], WAVE_RADIOS[ch][1], 5.5, `wave_${ch}`);
     if ((n + 1) % 4 === 0) spawnTankette();
     renderObjectiveHud();
   } else {
@@ -591,7 +652,7 @@ function startWave(n) {
     }
     if ($('chapterTitle')) $('chapterTitle').textContent = CHAPTER_TITLES[ch] || CHAPTER_TITLES[0];
     showWaveBanner(WAVE_BANNERS[ch][0], WAVE_BANNERS[ch][1]);
-    showRadio(WAVE_RADIOS[ch][0], WAVE_RADIOS[ch][1], 6.0);
+    showRadio(WAVE_RADIOS[ch][0], WAVE_RADIOS[ch][1], 6.0, `wave_${ch}`);
   }
   playWaveHorn();
   updateHUD();
@@ -754,6 +815,7 @@ export function returnToMenu() {
 export function pauseGame() {
   if (!S.alive || S.paused || S.cinematic || S.shopOpen || S.tacticalBrief || S.inventoryOpen) return;
   S.paused = true; S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.squadWheelOpen = false;
+  stopNarration();
   if ($('squadWheel')) $('squadWheel').classList.remove('open');
   if ($('pause')) $('pause').classList.remove('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
@@ -878,6 +940,8 @@ function animate() {
     if (Math.abs(S.targetPitch - S.pitch) < 1e-5) S.pitch = S.targetPitch;
     else S.pitch += (S.targetPitch - S.pitch) * lookAlpha;
     if (!S.paused && !S.inventoryOpen) S.recoilPitch = Math.max(0, S.recoilPitch - dt * 0.16);
+    if (S.whizzCd > 0) S.whizzCd = Math.max(0, S.whizzCd - dt);
+    if (S.damagePulse > 0) S.damagePulse = Math.max(0, S.damagePulse - dt * 1.9);
     const viewPitch = S.mgMounted
       ? Math.max(-0.35, Math.min(0.35, S.pitch + S.recoilPitch * 0.35))
       : Math.max(-1.35, Math.min(1.35, S.pitch + S.recoilPitch));
@@ -885,6 +949,18 @@ function animate() {
     S.camera.rotation.x = viewPitch;
 
     if (activePlay) {
+      let wantLean = S.leanToggle || 0;
+      if (S.mouseDownRight && !S.mgMounted && !WEAPONS[S.current].melee) {
+        if (S.keys['KeyQ'] && !S.keys['KeyE']) wantLean = -1;
+        else if (S.keys['KeyE'] && !S.keys['KeyQ']) wantLean = 1;
+        else if (!S.leanToggle) wantLean = 0;
+      } else if (S.mgMounted) {
+        wantLean = 0;
+      }
+      S.leanTarget = wantLean;
+      S.leanCur += (S.leanTarget - S.leanCur) * Math.min(1, dt * 11);
+      S.camera.rotation.z = -S.leanCur * 0.125;
+
       pollGamepad(dt);
       if (S.supplyCooldown > 0) S.supplyCooldown = Math.max(0, S.supplyCooldown - dt);
       if (S.mgTimer > 0) S.mgTimer = Math.max(0, S.mgTimer - dt);
@@ -990,6 +1066,16 @@ function animate() {
         } else {
           S.camera.position.copy(S.player.pos);
         }
+        if (Math.abs(S.leanCur) > 0.01) {
+          const leanDist = S.leanCur * 0.40;
+          const leanDir = new THREE.Vector3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
+          const dirSign = Math.sign(leanDist);
+          S.raycaster.set(S.camera.position, leanDir.clone().multiplyScalar(dirSign));
+          S.raycaster.far = Math.abs(leanDist) + 0.28;
+          const lc = S.raycaster.intersectObjects(S.worldColliders, false).filter(h => h.object.visible !== false && !h.object.userData.isMgShield);
+          const safeMag = lc.length ? Math.max(0, lc[0].distance - 0.25) : Math.abs(leanDist);
+          S.camera.position.addScaledVector(leanDir, dirSign * safeMag);
+        }
 
         const showAvatar = S.tpBlend > 0.15 && S.camera.position.distanceTo(S.player.pos) > 0.52;
         S.playerAvatar.visible = showAvatar;
@@ -1000,9 +1086,14 @@ function animate() {
           S.playerAvatar.scale.set(1, S.crouching ? 0.76 : 1.0, 1);
         }
         if (showAvatar) {
-          if (S.playerLiving) {
+          const movingNow = !!(S.keys['KeyW'] || S.keys['KeyS'] || S.keys['KeyA'] || S.keys['KeyD'] || Math.abs(S.touchMove.x) > 0.15 || Math.abs(S.touchMove.y) > 0.15);
+          if (S.playerAnimCtrl) {
+            if (movingNow && S.player.onGround) S.playerAnimCtrl.fadeTo(S.running && !S.aiming ? 'run' : 'walk', 0.12);
+            else if (S.aiming || firingHeld) S.playerAnimCtrl.fadeTo('aim', 0.14);
+            else S.playerAnimCtrl.fadeTo('idle', 0.16);
+            S.playerAnimCtrl.update(dt);
+          } else if (S.playerLiving) {
             S.playerLiving.time(t);
-            const movingNow = !!(S.keys['KeyW'] || S.keys['KeyS'] || S.keys['KeyA'] || S.keys['KeyD'] || Math.abs(S.touchMove.x) > 0.15 || Math.abs(S.touchMove.y) > 0.15);
             const walkVal = (movingNow && S.player.onGround) ? (S.running && !S.aiming ? 1.35 : 1.0) : 0;
             const aimVal = (S.aiming || firingHeld) ? 1.0 : 0.25;
             S.playerLiving.set(walkVal, aimVal, S.avatarHitT * 2.5, 0);
@@ -1044,6 +1135,8 @@ function animate() {
       }
       drawRadar();
     } else {
+      S.leanTarget = 0; S.leanCur = 0; S.leanToggle = 0;
+      S.camera.rotation.z = 0;
       if ($('interactPrompt')) $('interactPrompt').style.opacity = '0';
       if (!S.alive) {
         S.vmRes.vm.visible = !S.mgMounted && !S.thirdPerson;
@@ -1079,16 +1172,33 @@ function animate() {
       }
       if (S.reloadTimer > 0) {
         S.reloadTimer -= wDt * (S.boostTimer > 0 ? 1.35 : 1.0);
+        const relP = 1 - Math.max(0, S.reloadTimer) / Math.max(0.1, S.reloadDuration || 1.5);
+        if (relP >= 0.42 && S.reloadStage < 1) { S.reloadStage = 1; playReloadStage(1); }
+        if (relP >= 0.78 && S.reloadStage < 2) { S.reloadStage = 2; playReloadStage(2); }
         if (S.reloadTimer <= 0) {
+          S.reloadStage = -1;
           const w = WEAPONS[S.current];
           const need = w.clip - w.ammo, give = Math.min(need, w.reserve);
           w.ammo += give; w.reserve -= give; updateHUD();
         }
       }
+      if (isMoving && S.player.onGround) {
+        S.stepTimer -= dt;
+        if (S.stepTimer <= 0) {
+          S.stepTimer = (S.running && !S.crouching && !S.aiming) ? 0.33 : (S.crouching ? 0.58 : 0.46);
+          playFootstep(S.currentTheater, S.running && !S.crouching && !S.aiming);
+        }
+      } else {
+        S.stepTimer = Math.min(S.stepTimer, 0.08);
+      }
+      if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].update(dt);
       updateCrosshair(dt, isMoving);
       updatePools(dt);
+      updatePhysics(dt);
       updateWeapons(dt);
       S.recoil *= Math.pow(0.001, dt);
+      S.vmSwayX *= Math.pow(0.0008, dt);
+      S.vmSwayY *= Math.pow(0.0008, dt);
       if (S.meleeSwing > 0) S.meleeSwing = Math.max(0, S.meleeSwing - dt * 3.2);
     }
     updateLockHint();
@@ -1096,10 +1206,30 @@ function animate() {
     const swingAng = Math.sin(S.meleeSwing * Math.PI);
     S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15, -0.12 - swingAng * 0.8, -0.25 + swingAng * 0.5);
     const targetVmX = (S.aiming && !WEAPONS[S.current].melee && S.reloadTimer <= 0) ? -0.22 : 0;
-    S.vmRes.vm.position.x += (targetVmX - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
+    const breathX = (S.aiming && S.reloadTimer <= 0) ? Math.sin(t * 1.9) * 0.0022 : Math.sin(t * 1.3) * 0.004;
+    const breathY = (S.aiming && S.reloadTimer <= 0) ? Math.cos(t * 3.8) * 0.0016 : Math.cos(t * 2.6) * 0.003;
+    const swayMult = (S.aiming && S.reloadTimer <= 0) ? 0.32 : 1.0;
+
+    let relDip = 0, relTiltX = 0, relTiltZ = 0;
+    if (S.reloadTimer > 0) {
+      const p = 1 - S.reloadTimer / Math.max(0.1, S.reloadDuration || 1.5);
+      if (p < 0.35) {
+        const k = p / 0.35;
+        relDip = -0.11 * k; relTiltX = -0.28 * k; relTiltZ = 0.24 * k;
+      } else if (p < 0.72) {
+        const k = Math.sin(((p - 0.35) / 0.37) * Math.PI);
+        relDip = -0.12 - k * 0.045; relTiltX = -0.28 + k * 0.14; relTiltZ = 0.28;
+      } else {
+        const k = 1 - (p - 0.72) / 0.28;
+        relDip = -0.11 * k; relTiltX = -0.22 * k + Math.sin(k * Math.PI) * 0.10; relTiltZ = 0.22 * k;
+      }
+    }
+
+    S.vmRes.vm.position.x += ((targetVmX + breathX + (S.vmSwayX || 0) * swayMult) - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
     S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14;
-    S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) - (S.reloadTimer > 0 ? 0.08 : 0);
-    S.vmRes.vm.rotation.x = S.reloadTimer > 0 ? -0.35 : 0;
+    S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) + breathY + (S.vmSwayY || 0) * swayMult + relDip;
+    S.vmRes.vm.rotation.x = relTiltX;
+    S.vmRes.vm.rotation.z = relTiltZ + (S.vmSwayX || 0) * 1.4 * swayMult;
 
     if (activePlay) {
       if (S.rainActive) {
@@ -1152,7 +1282,7 @@ function animate() {
       const chIdx = S.gameMode === 'survival' ? (S.wave % 4) : Math.min(9, S.wave);
       if (!S.midWaveRadioSent && rem > 0 && rem <= Math.ceil(S.waveInitialCount / 2)) {
         S.midWaveRadioSent = true;
-        showRadio(MID_WAVE_RADIOS[chIdx][0], MID_WAVE_RADIOS[chIdx][1], 6.0);
+        showRadio(MID_WAVE_RADIOS[chIdx][0], MID_WAVE_RADIOS[chIdx][1], 6.0, `mid_${chIdx}`);
         if (S.storyMission && !S.storyMission.phases && S.storyMission.storyMid) {
           showStorySubtitle(S.storyMission.storyMid[0], S.storyMission.storyMid[1], 6.5);
         }
@@ -1190,8 +1320,15 @@ function animate() {
   S.camera.updateMatrixWorld();
   updateDamageNumbers(S.paused || S.inventoryOpen ? 0 : dt);
   updateObjectiveMarker();
-  if (S.postFX) S.postFX.render(t);
-  else S.renderer.render(S.scene, S.camera);
+  if (S.postFX) {
+    if (S.postFX.setLook) {
+      S.postFX.setLook({
+        cineMix: S.cinematic ? 0.38 : 0.0,
+        chroma: Math.min(1.0, (S.damagePulse || 0) * 0.85 + (S.shellshockT > 0 ? 0.9 : 0))
+      });
+    }
+    S.postFX.render(t);
+  } else S.renderer.render(S.scene, S.camera);
 }
 animate();
 
@@ -1295,7 +1432,10 @@ function boot() {
       if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (0/${total})…`;
       return Promise.all(modelKeys.map(n =>
         loader.loadAsync(urls[n])
-          .then(g => { S.ASSETS[n] = g.scene; })
+          .then(g => {
+            S.ASSETS[n] = g.scene;
+            S.ASSET_ANIMS[n] = g.animations || [];
+          })
           .catch(e => console.warn('Modelo no cargado:', n, e))
           .finally(() => {
             loaded++;
@@ -1401,4 +1541,8 @@ $('sfxRange')?.addEventListener('input', e => {
   S.sfxVol = parseFloat(e.target.value);
   if ($('sfxVal')) $('sfxVal').textContent = Math.round(S.sfxVol * 100) + '%';
   syncAmbientVolume();
+});
+$('voiceRange')?.addEventListener('input', e => {
+  S.voiceVol = parseFloat(e.target.value);
+  if ($('voiceVal')) $('voiceVal').textContent = Math.round(S.voiceVol * 100) + '%';
 });

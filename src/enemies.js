@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { DECK_TOP, DIFFS, ENEMY_ROLES, WAVES } from './config.js';
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, fitModel, makeLiving, mat } from './world.js';
+import { createAnimController, hasRiggedAnimations } from './anim.js';
+import { spawnRigidBody, triggerBoneRagdoll } from './physics.js';
 import {
-  noiseBurst, playExplosion, playHit, playMortarWhistle, playOfficerWhistle,
+  noiseBurst, playBulletWhizz, playExplosion, playHit, playMortarWhistle, playOfficerWhistle,
   playParryClang, tone
 } from './audio.js';
 import { spawnPooledImpact, spawnPooledTracer } from './pools.js';
@@ -11,24 +13,24 @@ import { applyPlayerDamage, spawnArtilleryBlast } from './weapons.js';
 
 const HELMET_GEO = new THREE.SphereGeometry(0.19, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
 const HELMET_MAT = mat(0x525742, 0.72, 0.3);
+const DROP_RIFLE_GEO = new THREE.BoxGeometry(0.07, 0.11, 0.92);
+const DROP_RIFLE_MAT = mat(0x4f351e, 0.85, 0.15);
 const EGREN_GEO = new THREE.SphereGeometry(0.11, 7, 6);
 const EGREN_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.42, 0.22) });
 
 export function spawnFlyingHelmet(pos) {
   if (!pos) return;
-  if (S.flyingHelmets.length >= 10) {
-    const old = S.flyingHelmets.shift();
-    S.scene.remove(old.mesh);
-  }
   const m = new THREE.Mesh(HELMET_GEO, HELMET_MAT);
   m.position.copy(pos);
   m.position.y += 0.15;
-  S.scene.add(m);
-  S.flyingHelmets.push({
-    mesh: m,
-    vel: new THREE.Vector3((Math.random() - 0.5) * 4.5, 5.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4.5),
-    spin: new THREE.Vector3(9 + Math.random() * 6, 7 + Math.random() * 5, 8 + Math.random() * 6),
-    life: 2.2
+  spawnRigidBody(m, {
+    vel: new THREE.Vector3((Math.random() - 0.5) * 4.8, 5.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4.8),
+    angVel: new THREE.Vector3(9 + Math.random() * 6, 7 + Math.random() * 5, 8 + Math.random() * 6),
+    radius: 0.16,
+    restitution: 0.42,
+    life: 6.5,
+    sharedGeo: true,
+    sharedMat: true
   });
 }
 
@@ -129,11 +131,15 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     g.add(tube, pack, ant);
   }
 
-  let model = null, living = null;
+  let model = null, living = null, animCtrl = null;
   if (S.ASSETS.enemy) {
     model = fitModel(S.ASSETS.enemy, 2.55, { bottom: true, rotY: -0.45, tint: spec.tint, noCastShadow: true });
     g.add(model);
-    living = makeLiving(model);
+    if (hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy)) {
+      animCtrl = createAnimController(model, S.ASSET_ANIMS.enemy);
+    } else {
+      living = makeLiving(model);
+    }
   } else {
     const uni = mat(spec.tint || 0x555c40, 1);
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.1, 0.44), uni); body.position.y = 1.35; g.add(body);
@@ -148,7 +154,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     fireT: 0.7 + Math.random() * 1.1, pauseT: 0, flashT: 0, glintT: 0,
     suppressT: 0, coverT: 0, flankSign: (Math.random() < 0.5 ? -1 : 1),
     dead: false, deathT: 1, whistlePlayed: false,
-    model, living, walk: 0, aim: 0, hitT: 0, fireAnim: 0, phase: Math.random() * 6.28
+    model, living, animCtrl, walk: 0, aim: 0, hitT: 0, fireAnim: 0, phase: Math.random() * 6.28
   };
   torso.userData.enemy = g;
   head.userData.enemy = g;
@@ -394,6 +400,25 @@ export function killEnemy(e, fromGrenade = false, opt = {}) {
   let i = S.enemyHitboxes.indexOf(t); if (i >= 0) S.enemyHitboxes.splice(i, 1);
   i = S.enemyHitboxes.indexOf(h); if (i >= 0) S.enemyHitboxes.splice(i, 1);
 
+  if (e.userData.animCtrl) {
+    if (!e.userData.animCtrl.playOnce('death', 0.1, 1.5)) {
+      triggerBoneRagdoll(e.userData.model);
+    }
+  } else if (e.userData.model) {
+    triggerBoneRagdoll(e.userData.model);
+  }
+  if (S.gfxLevel !== 'low' && e.userData.role !== 'mortar') {
+    const rw = new THREE.Mesh(DROP_RIFLE_GEO, DROP_RIFLE_MAT);
+    rw.position.copy(e.position).add(new THREE.Vector3(0.25, 1.25, 0));
+    spawnRigidBody(rw, {
+      vel: new THREE.Vector3((Math.random() - 0.5) * 3.8, 3.2 + Math.random() * 1.8, (Math.random() - 0.5) * 3.8),
+      radius: 0.12,
+      restitution: 0.32,
+      life: 7.0,
+      sharedGeo: true,
+      sharedMat: true
+    });
+  }
   if (opt.headshot) {
     if (e.userData.helmetMesh) e.userData.helmetMesh.visible = false;
     spawnFlyingHelmet(e.position.clone().add(new THREE.Vector3(0, 2.25, 0)));
@@ -485,6 +510,10 @@ function enemyFire(e, dist) {
   }
   spawnPooledTracer(from, to, 0xff9c5b);
   noiseBurst(0.1, 0.14, 1400, from);
+  if (!hit && dist < 34 && S.whizzCd <= 0) {
+    S.whizzCd = 0.42;
+    playBulletWhizz(S.player.pos.clone().lerp(from, 0.16));
+  }
   if (hit) {
     const raw = u.role === 'sniper' ? (13 + Math.random() * 4) : (dist < 32 ? (7 + Math.random() * 6) : (4 + Math.random() * 4));
     applyPlayerDamage(raw, e.position);
@@ -508,10 +537,18 @@ export function updateEnemies(dt, t) {
     const u = e.userData;
     if (u.dead) {
       u.deathT -= dt;
-      e.rotation.z = Math.min(Math.PI / 2.3, e.rotation.z + dt * 2.6);
-      e.position.y -= dt * 0.45;
+      if (u.animCtrl && u.animCtrl.has('death')) {
+        u.animCtrl.update(dt);
+      } else {
+        e.rotation.z = Math.min(Math.PI / 2.3, e.rotation.z + dt * 2.6);
+        e.position.y -= dt * 0.45;
+      }
       if (u.living) { u.living.time(t + u.phase); u.living.set(0, 0, 0, Math.min(1, 1 - u.deathT)); }
-      if (u.deathT <= 0) { if (u.living) u.living.dispose(); S.scene.remove(e); }
+      if (u.deathT <= 0) {
+        if (u.living) u.living.dispose();
+        if (u.animCtrl) u.animCtrl.dispose();
+        S.scene.remove(e);
+      }
       continue;
     }
 
@@ -587,7 +624,14 @@ export function updateEnemies(dt, t) {
     u.aim += (aimTarget - u.aim) * Math.min(1, dt * 4);
     u.hitT = Math.max(0, u.hitT - dt);
     u.fireAnim = Math.max(0, u.fireAnim - dt);
-    if (u.living) {
+    if (u.animCtrl) {
+      if (u.fireAnim > 0.12 && u.animCtrl.has('fire')) u.animCtrl.playOnce('fire', 0.06, 0.25);
+      else if (u.hitT > 0.12 && u.animCtrl.has('hit')) u.animCtrl.playOnce('hit', 0.05, 0.22);
+      else if (moving) u.animCtrl.fadeTo((u.role === 'charger' || u.role === 'officer') ? 'run' : 'walk', 0.14);
+      else if (u.aim > 0.5) u.animCtrl.fadeTo('aim', 0.15);
+      else u.animCtrl.fadeTo('idle', 0.18);
+      u.animCtrl.update(dt);
+    } else if (u.living) {
       u.living.time(t + u.phase);
       u.living.set(u.walk, u.aim + u.fireAnim * 1.6, u.hitT * 3, 0);
     }
