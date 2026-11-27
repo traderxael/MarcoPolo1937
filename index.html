@@ -3,12 +3,14 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>卢沟桥 1937 — La Defensa del Puente</title>
   <link rel="stylesheet" href="./src/styles.css">
 </head>
 
 <body>
+  <a href="#intro" class="sr-only sr-only-focusable">Saltar al menú principal</a>
+  <main id="gameStage">
 
   <div id="loading">
     <div id="loadText">CARGANDO EL CAMPO DE BATALLA…</div>
@@ -51,7 +53,7 @@
     <div id="topright" class="panel">
       <div>ENEMIGOS <span id="enemyCount">0</span></div>
       <div id="scoreHud">PUNTOS <span id="scoreVal">0</span></div>
-      <div id="radarWrap"><canvas id="radar" width="176" height="64"></canvas></div>
+      <div id="radarWrap"><canvas id="radar" width="176" height="64" role="img" aria-label="Radar táctico de enemigos y defensores"></canvas></div>
     </div>
     <div id="killfeed" role="region" aria-label="Registro de bajas"></div>
     <div id="damageNumbers" aria-hidden="true"></div>
@@ -108,28 +110,28 @@
         saltar · C agachar · T escuadrón · G granada · X molotov · H vendaje · B mortero · F ametralladora · R recargar
         · E suministros/botín</div>
     </div>
-    <div id="lockHint">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
-    <div id="interactPrompt"></div>
-    <div id="msg"></div>
+    <div id="lockHint" aria-live="polite">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
+    <div id="interactPrompt" aria-live="polite"></div>
+    <div id="msg" aria-live="polite"></div>
   </div>
 
   <div id="touchControls" aria-label="Controles táctiles">
-    <div id="touchStickZone">
+    <div id="touchStickZone" aria-label="Palanca de movimiento">
       <div id="touchStickKnob"></div>
     </div>
-    <div id="touchLookZone"></div>
+    <div id="touchLookZone" aria-label="Zona táctil para apuntar"></div>
     <div id="touchButtons">
-      <button class="tBtn fire" id="tFireBtn">FUEGO</button>
-      <button class="tBtn" id="tAdsBtn">MIRA</button>
-      <button class="tBtn" id="tJumpBtn">SALTO</button>
-      <button class="tBtn" id="tReloadBtn">REC</button>
-      <button class="tBtn" id="tGrenBtn">GRAN</button>
-      <button class="tBtn" id="tMolBtn">MOLO</button>
-      <button class="tBtn" id="tHealBtn">CURAR</button>
-      <button class="tBtn" id="tCamBtn">CAM [V]</button>
-      <button class="tBtn" id="tSquadBtn">ORD [T]</button>
-      <button class="tBtn" id="tUseBtn">USAR</button>
-      <button type="button" class="tBtn" id="tInvBtn">MOCH</button>
+      <button type="button" class="tBtn fire" id="tFireBtn" aria-label="Disparar arma">FUEGO</button>
+      <button type="button" class="tBtn" id="tAdsBtn" aria-label="Apuntar por la mira">MIRA</button>
+      <button type="button" class="tBtn" id="tJumpBtn" aria-label="Saltar">SALTO</button>
+      <button type="button" class="tBtn" id="tReloadBtn" aria-label="Recargar arma">REC</button>
+      <button type="button" class="tBtn" id="tGrenBtn" aria-label="Lanzar granada Tipo 24">GRAN</button>
+      <button type="button" class="tBtn" id="tMolBtn" aria-label="Lanzar cóctel Molotov">MOLO</button>
+      <button type="button" class="tBtn" id="tHealBtn" aria-label="Aplicar vendaje de campaña">CURAR</button>
+      <button type="button" class="tBtn" id="tCamBtn" aria-label="Cambiar cámara entre primera y tercera persona">CAM [V]</button>
+      <button type="button" class="tBtn" id="tSquadBtn" aria-label="Abrir órdenes del escuadrón">ORD [T]</button>
+      <button type="button" class="tBtn" id="tUseBtn" aria-label="Usar suministros o sabotear objetivo">USAR</button>
+      <button type="button" class="tBtn" id="tInvBtn" aria-label="Abrir mochila de campaña">MOCH</button>
     </div>
   </div>
 
@@ -137,7 +139,7 @@
     <div class="invHead">
       <div>
         <div class="kicker">军需背包 · EQUIPO DEL 29.º EJÉRCITO</div>
-        <h1 id="invTitle">Inventario de Campaña</h1>
+        <h2 id="invTitle">Inventario de Campaña</h2>
       </div>
       <form method="dialog">
         <button type="submit" id="invCloseBtn" class="pillBtn invCloseBtn" autofocus>CERRAR [I / ESC]</button>
@@ -163,9 +165,9 @@
     <div id="invStatus" class="invStatus" aria-live="polite"></div>
   </dialog>
 
-  <div id="squadWheel" role="dialog" aria-label="Órdenes al escuadrón">
+  <div id="squadWheel" role="dialog" aria-modal="true" aria-labelledby="squadWheelTitle">
     <div class="swPanel">
-      <div class="swTitle">[T] ÓRDENES · 29.º EJÉRCITO</div>
+      <div id="squadWheelTitle" class="swTitle">[T] ÓRDENES · 29.º EJÉRCITO</div>
       <div class="swGrid" id="squadButtons">
         <button class="swBtn active" data-order="cover"><b>1 · Fuego de cobertura</b><span>Disparo rápido de supresión
             desde los sacos</span></button>
@@ -179,12 +181,12 @@
     </div>
   </div>
 
-  <div id="shopModal" class="overlay hidden" role="dialog" aria-label="Suministros y Mejoras">
+  <div id="shopModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
     <div class="card wide">
       <div class="tacHeader">
         <div>
           <div class="kicker">无尽抗战 · SUMINISTROS Y MEJORAS</div>
-          <h1 style="font-size:28px;margin:4px 0 0;">Puesto de Mando · Siguiente Oleada</h1>
+          <h2 id="shopTitle" style="font-size:28px;margin:4px 0 0;">Puesto de Mando · Siguiente Oleada</h2>
         </div>
         <div style="text-align:right">
           <div style="font-size:11px;color:#b9b4a6;letter-spacing:2px;">PUNTOS DISPONIBLES</div>
@@ -193,7 +195,7 @@
       </div>
       <div class="shopSplit">
         <div>
-          <div class="mapFrame"><canvas id="shopMapCanvas" class="mapCanvas" width="640" height="400"></canvas></div>
+          <div class="mapFrame"><canvas id="shopMapCanvas" class="mapCanvas" width="640" height="400" role="img" aria-label="Mapa estratégico de China 1937-1945"></canvas></div>
           <div id="shopMedals" class="medalsRow"></div>
         </div>
         <div class="shopList" id="shopItems"></div>
@@ -204,7 +206,7 @@
     </div>
   </div>
 
-  <div id="tacticalMapOverlay" class="hidden" role="dialog" aria-label="Mapa Táctico 1937–1945">
+  <div id="tacticalMapOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tacTitle">
     <div class="tacBriefCard">
       <div class="tacHeader">
         <div>
@@ -214,7 +216,7 @@
         <button class="pillBtn" id="tacSkipBtn">[ESPACIO / CLIC] DESPLEGAR →</button>
       </div>
       <div class="tacSplit">
-        <div class="mapFrame"><canvas id="tacticalMapCanvas" class="mapCanvas" width="800" height="440"></canvas></div>
+        <div class="mapFrame"><canvas id="tacticalMapCanvas" class="mapCanvas" width="800" height="440" role="img" aria-label="Mapa de operaciones tácticas del capítulo"></canvas></div>
         <div class="tacDossier">
           <div class="tacCmdRow">
             <div id="tacPortrait" class="tacPortrait"></div>
@@ -308,10 +310,10 @@
     </div>
   </div>
 
-  <div id="pause" class="overlay hidden">
+  <div id="pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
     <div class="card" style="text-align:center">
       <div class="kicker">PAUSA</div>
-      <h1>卢沟桥 1937</h1>
+      <h2 id="pauseTitle">卢沟桥 1937</h2>
       <p>La batalla está en suspenso.</p>
       <div class="settingsRow">
         <label for="sensRange"><span>Sensibilidad del ratón</span><span id="sensVal">1.00×</span></label>
@@ -332,26 +334,28 @@
       <div class="settingsRow">
         <label><span>Calidad gráfica</span></label>
         <div class="pillGroup" id="gfxPills" style="justify-content:center">
-          <button class="pillBtn" data-gfx="low">Fluido</button>
-          <button class="pillBtn active" data-gfx="med">Equilibrado</button>
-          <button class="pillBtn" data-gfx="high">Alto</button>
+          <button type="button" class="pillBtn" data-gfx="low">Fluido</button>
+          <button type="button" class="pillBtn active" data-gfx="med">Equilibrado</button>
+          <button type="button" class="pillBtn" data-gfx="high">Alto</button>
         </div>
       </div>
       <div>
-        <button class="btn" id="resumeBtn">CONTINUAR</button>
-        <button class="btn secondary" id="muteBtn">AUDIO: SÍ</button>
-        <button class="btn secondary" id="fpsBtn">FPS: NO</button>
-        <button class="btn secondary" id="touchBtn">TÁCTIL: AUTO</button>
-        <button class="btn secondary" id="pauseRestartBtn">REINTENTAR CAPÍTULO</button>
-        <button class="btn secondary" id="pauseMenuBtn">MENÚ PRINCIPAL</button>
+        <button type="button" class="btn" id="resumeBtn">CONTINUAR</button>
+        <button type="button" class="btn secondary" id="muteBtn">AUDIO: SÍ</button>
+        <button type="button" class="btn secondary" id="fpsBtn">FPS: NO</button>
+        <button type="button" class="btn secondary" id="touchBtn">TÁCTIL: AUTO</button>
+        <button type="button" class="btn secondary" id="highContrastBtn" aria-pressed="false">ALTO CONTRASTE: NO</button>
+        <button type="button" class="btn secondary" id="largeSubsBtn" aria-pressed="false">SUBTÍTULOS GRANDES: NO</button>
+        <button type="button" class="btn secondary" id="pauseRestartBtn">REINTENTAR CAPÍTULO</button>
+        <button type="button" class="btn secondary" id="pauseMenuBtn">MENÚ PRINCIPAL</button>
       </div>
     </div>
   </div>
 
-  <div id="gameover" class="overlay hidden">
+  <div id="gameover" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameoverTitle">
     <div class="card">
       <div class="kicker">CAÍDO EN COMBATE</div>
-      <h1>寸土不让</h1>
+      <h2 id="gameoverTitle">寸土不让</h2>
       <p class="zhline">“Ni un palmo de tierra será cedido.”</p>
       <p>Tu nombre se suma al de los defensores chinos en la Guerra de Resistencia (抗日战争). La lucha continuó ocho años a
         lo largo de todo el país hasta la victoria de 1945.</p>
@@ -365,10 +369,10 @@
     </div>
   </div>
 
-  <div id="outro" class="overlay hidden">
+  <div id="outro" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="outroTitle">
     <div class="card">
       <div class="kicker">VICTORIA HISTÓRICA · 1937–1945</div>
-      <h1>抗战胜利 · China Liberada</h1>
+      <h2 id="outroTitle">抗战胜利 · China Liberada</h2>
       <p class="zhline">1937年7月 · 卢沟桥起 · 1945年抗战胜利</p>
       <p>Combatiste desde la noche del 7 de julio de 1937 en Lugouqiao, el contraataque del Escuadrón de Dadao y la
         defensa de Wanping hasta la emboscada de Pingxingguan, el Almacén Sihang en Shanghái, la victoria de
@@ -386,10 +390,10 @@
     </div>
   </div>
 
-  <div id="codex" class="overlay hidden" style="z-index:35">
+  <div id="codex" class="overlay hidden" style="z-index:35" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
     <div class="card wide">
       <div class="kicker">ARCHIVO HISTÓRICO DOCUMENTADO · 抗日战争 1937–1945</div>
-      <h1>Crónica 1937–1945</h1>
+      <h2 id="codexTitle">Crónica 1937–1945</h2>
       <div class="date">DEL INCIDENTE DEL PUENTE DE MARCO POLO A LA RENDICIÓN EN BEIPING</div>
       <div class="timeline">
         <div class="step">
@@ -457,6 +461,7 @@
       <button class="btn" id="closeCodexBtn">VOLVER</button>
     </div>
   </div>
+  </main>
 
   <script type="importmap">
 { "imports": { "three": "./three.module.js" } }

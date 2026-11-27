@@ -1,10 +1,28 @@
 {
-  "portraits": {},
+  "portraits": {
+    "ji_xingwen": "./assets/gflow/portraits/ji_xingwen.png",
+    "jin_zhenzhong": "./assets/gflow/portraits/jin_zhenzhong.png",
+    "xie_jinyuan": "./assets/gflow/portraits/xie_jinyuan.png",
+    "lin_biao": "./assets/gflow/portraits/lin_biao.png"
+  },
   "textures": {},
-  "refs_3d": {},
+  "refs_3d": {
+    "tanqueta_tipo94": "./assets/gflow/refs/tanqueta_tipo94_ref.png",
+    "mp18": "./assets/gflow/refs/mp18_ref.png"
+  },
   "videos": {},
-  "models": {},
-  "scenes": {},
+  "models": {
+    "enemy": "./models/soldado_japones_rig.glb",
+    "chinese": "./models/soldado_chino_rig.glb",
+    "tankette": "./models/tanqueta_tipo94.glb",
+    "mp18": "./models/mp18_ref.glb",
+    "cannon": "./models/canon_tipo92.glb",
+    "truck": "./models/camion_suministros.glb"
+  },
+  "scenes": {
+    "ch1": "./assets/gflow/scenes/wanping_collapse.glb",
+    "wanping_collapse": "./assets/gflow/scenes/wanping_collapse.glb"
+  },
   "voices": {
     "intro": "./assets/audio/voice/intro.mp3",
     "intro_1": "./assets/audio/voice/intro_1.mp3",

@@ -216,6 +216,10 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); if (!e.repeat) closeInventory(true); }
     return;
   }
+  if ($('codex') && !$('codex').classList.contains('hidden')) {
+    if (e.code === 'Escape') { e.preventDefault(); $('codex').classList.add('hidden'); }
+    return;
+  }
   if (S.squadWheelOpen) {
     if (e.code === 'Digit1') { setSquadOrder('cover'); return; }
     if (e.code === 'Digit2') { setSquadOrder('advance'); return; }
@@ -453,6 +457,10 @@ function startCinematic(type, onDone) {
     cineLoader.loadAsync(sceneUrl).then(gltf => {
       if (!S.cinematic || S.cinematic.type !== type) return;
       S.cineScene = gltf.scene;
+      if (type === 'ch1') {
+        S.cineScene.position.set(66.5, DECK_TOP + 4.8, -1.0);
+        S.cineScene.rotation.y = Math.PI / 2;
+      }
       S.scene.add(S.cineScene);
       if (gltf.animations && gltf.animations.length > 0) {
         S.cineSceneMixer = new THREE.AnimationMixer(S.cineScene);
@@ -1465,6 +1473,7 @@ window.__demo = {
   setOrder: (ord) => setSquadOrder(ord),
   touch: (mode) => { S.touchMode = mode; syncTouchControlsVisibility(); },
   assets: () => Object.keys(S.ASSETS),
+  animStats: () => ({ enemy: (S.ASSET_ANIMS.enemy || []).map(c => c.name), chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name) }),
   sceneCount: () => S.scene.children.length,
   view: (y, p) => { S.yaw = S.targetYaw = y; if (p !== undefined) S.pitch = S.targetPitch = p; S.recoilPitch = 0; S.camera.rotation.y = S.yaw; S.camera.rotation.x = S.pitch; }
 };
@@ -1581,6 +1590,44 @@ $('fpsBtn')?.addEventListener('click', () => {
   $('fpsBox')?.classList.toggle('hidden', !S.showFps);
   $('fpsBtn').textContent = 'FPS: ' + (S.showFps ? 'ON' : 'OFF');
   S.fpsFrames = 0; S.fpsClock = performance.now();
+});
+
+const A11Y_KEY = 'mp1937_a11y_v1';
+function loadA11yPrefs() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(A11Y_KEY) || '{}');
+    S.highContrast = !!prefs.highContrast;
+    S.largeSubs = !!prefs.largeSubs;
+  } catch {
+    S.highContrast = false;
+    S.largeSubs = false;
+  }
+}
+function syncA11yPrefs() {
+  document.body.classList.toggle('high-contrast', !!S.highContrast);
+  document.body.classList.toggle('large-subs', !!S.largeSubs);
+  if ($('highContrastBtn')) {
+    $('highContrastBtn').textContent = 'ALTO CONTRASTE: ' + (S.highContrast ? 'SÍ' : 'NO');
+    $('highContrastBtn').setAttribute('aria-pressed', String(!!S.highContrast));
+  }
+  if ($('largeSubsBtn')) {
+    $('largeSubsBtn').textContent = 'SUBTÍTULOS GRANDES: ' + (S.largeSubs ? 'SÍ' : 'NO');
+    $('largeSubsBtn').setAttribute('aria-pressed', String(!!S.largeSubs));
+  }
+  try {
+    localStorage.setItem(A11Y_KEY, JSON.stringify({ highContrast: !!S.highContrast, largeSubs: !!S.largeSubs }));
+  } catch { }
+}
+loadA11yPrefs();
+syncA11yPrefs();
+
+$('highContrastBtn')?.addEventListener('click', () => {
+  S.highContrast = !S.highContrast;
+  syncA11yPrefs();
+});
+$('largeSubsBtn')?.addEventListener('click', () => {
+  S.largeSubs = !S.largeSubs;
+  syncA11yPrefs();
 });
 
 $('touchBtn')?.addEventListener('click', () => {

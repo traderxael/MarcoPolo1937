@@ -203,12 +203,13 @@ export function setupPlayerAvatarMesh() {
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
   if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
   if (S.ASSETS.chinese) {
-    const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
+    const chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
+    const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
     S.playerAvatarBody.add(s);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = true;
     S.playerAvatarBody.add(sp);
-    if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
+    if (chRigged) {
       S.playerAnimCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
     } else {
       S.playerLiving = makeLiving(s, { rimColor: 0x9ed2ff, rimInt: 0.34 });

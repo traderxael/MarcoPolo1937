@@ -44,6 +44,7 @@ export function fitModel(src, targetLongest, opt = {}) {
     if (o.isMesh) {
       o.castShadow = !opt.noCastShadow;
       o.receiveShadow = true;
+      if (o.isSkinnedMesh) o.frustumCulled = false;
       if (o.material) {
         o.material = o.material.clone();
         if (opt.tint) o.material.color.lerp(new THREE.Color(opt.tint), 0.65);
@@ -1288,7 +1289,9 @@ export function initWorld() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  document.body.appendChild(renderer.domElement);
+  renderer.domElement.setAttribute('role', 'img');
+  renderer.domElement.setAttribute('aria-label', 'Campo de batalla 3D de MarcoPolo1937');
+  (document.getElementById('gameStage') || document.body).appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0d1424);

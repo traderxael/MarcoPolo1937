@@ -943,7 +943,8 @@ canvas {
   font-weight: 700;
 }
 
-.card h1 {
+.card h1,
+.card h2 {
   font-size: 38px;
   letter-spacing: 4px;
   color: #e8c87a;
@@ -1808,7 +1809,8 @@ dialog::backdrop {
   font-weight: 700;
 }
 
-.invHead h1 {
+.invHead h1,
+.invHead h2 {
   font-size: 26px;
   color: #e8c87a;
   letter-spacing: 2px;
@@ -2029,7 +2031,8 @@ dialog::backdrop {
     padding: 16px 14px;
   }
 
-  .invHead h1 {
+  .invHead h1,
+  .invHead h2 {
     font-size: 21px;
   }
 
@@ -2038,12 +2041,121 @@ dialog::backdrop {
   }
 }
 
+.tBtn {
+  min-width: 48px;
+  min-height: 48px;
+}
+
+@media (max-width: 640px) {
+  #touchButtons {
+    grid-template-columns: repeat(3, 52px);
+    gap: 7px;
+  }
+
+  .tBtn {
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
 @media (pointer: coarse) {
 
   #inventoryDialog .pillBtn,
-  #inventoryDialog .invActBtn {
+  #inventoryDialog .invActBtn,
+  .pillBtn,
+  .btn,
+  .invHudBtn {
     min-block-size: 44px;
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sr-only-focusable:focus,
+.sr-only-focusable:focus-visible {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 10px 16px;
+  clip: auto;
+  overflow: visible;
+  background: #14171f;
+  color: #ffd447;
+  border: 2px solid #ffd447;
+  z-index: 100;
+  font-size: 13px;
+  letter-spacing: 1px;
+  text-decoration: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid #ffd447;
+  outline-offset: 2px;
+}
+
+body.large-subs #storySub,
+body.large-subs #cineSub,
+body.large-subs #radioBox,
+body.large-subs .tacCaption {
+  font-size: 18px;
+  line-height: 1.55;
+  background: rgba(4, 6, 10, 0.96);
+}
+
+body.large-subs #cineZh {
+  font-size: 22px;
+}
+
+body.high-contrast {
+  color: #ffffff;
+}
+
+body.high-contrast .overlay,
+body.high-contrast .card,
+body.high-contrast .tacBriefCard,
+body.high-contrast .swPanel,
+body.high-contrast #inventoryDialog {
+  background: #06080d;
+  border-color: #ffe14d;
+  color: #ffffff;
+}
+
+body.high-contrast .card p,
+body.high-contrast .facts,
+body.high-contrast .menuGrid,
+body.high-contrast .settingsRow,
+body.high-contrast .invDetDesc,
+body.high-contrast .invDetLore,
+body.high-contrast #radioBox,
+body.high-contrast #storySub,
+body.high-contrast .keys {
+  color: #f4f2ea;
+}
+
+body.high-contrast .btn,
+body.high-contrast .pillBtn,
+body.high-contrast .tBtn,
+body.high-contrast .invHudBtn {
+  border-width: 2px;
+  border-color: #ffe14d;
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2051,9 +2163,15 @@ dialog::backdrop {
   .kf-item,
   #streakBanner,
   #medalToast,
-  #storySub {
+  #storySub,
+  #damageFlash,
+  #shellshockOverlay,
+  #dirDmg,
+  .btn,
+  .pillBtn,
+  .overlay {
     transition: opacity .12s linear;
-    transform: none;
+    animation: none !important;
   }
 
   #streakBanner {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAMPAIGN_MISSIONS, DECK_TOP, WAVES, WEAPONS } from './config.js';
 import { $, S, addScore, saveRecords, unlockMedal } from './state.js';
-import { box, mat } from './world.js';
+import { box, fitModel, mat } from './world.js';
 import {
   noiseBurst, playBombPlant, playBombTick, playChargeBugle, playRadioChirp,
   playShellshock, playSupply, playVictoryFanfare
@@ -175,29 +175,35 @@ function spawnTargetMesh(spec) {
     hitboxes.push(sbMain, sbFlankL, sbFlankR, body);
   } else if (spec.type === 'sabotage') {
     if (spec.id === 'sh_cannon') {
-      // Type 92 75mm Infantry/Mountain Gun (riveted armor shield, spoked wheels, split trails, breech)
-      const gunMat = S.pbr?.armorMat || mat(0x454a3c, 0.65, 0.45);
-      const steel = mat(0x282c2e, 0.45, 0.78);
-      box(0.12, 1.15, 1.65, gunMat, 0.55, 0.82, 0, g, { cast: true }); // armored shield
-      box(0.95, 0.42, 0.48, steel, -0.1, 0.62, 0, g, { cast: true });  // breech & cradle
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 10), steel);
-      tube.rotation.z = -1.25; tube.position.set(0.75, 1.05, 0);
-      g.add(tube);
-      const spokeMat = mat(0x453322, 0.82);
-      for (const wz of [-0.88, 0.88]) {
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 7, 14), mat(0x3a3228, 0.8));
-        rim.position.set(0.25, 0.52, wz);
-        g.add(rim);
-        for (let s = 0; s < 3; s++) {
-          const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.96, 5), spokeMat);
-          spk.position.set(0.25, 0.52, wz);
-          spk.rotation.z = (s * Math.PI) / 3;
-          g.add(spk);
+      if (S.ASSETS.cannon) {
+        g.add(fitModel(S.ASSETS.cannon, 2.5, { bottom: true, rotY: Math.PI / 2 }));
+        const hb = box(1.8, 1.3, 1.8, S.HITBOX_MAT, 0, 0.65, 0, g);
+        hitboxes.push(hb);
+      } else {
+        // Type 92 75mm Infantry/Mountain Gun (riveted armor shield, spoked wheels, split trails, breech)
+        const gunMat = S.pbr?.armorMat || mat(0x454a3c, 0.65, 0.45);
+        const steel = mat(0x282c2e, 0.45, 0.78);
+        box(0.12, 1.15, 1.65, gunMat, 0.55, 0.82, 0, g, { cast: true }); // armored shield
+        box(0.95, 0.42, 0.48, steel, -0.1, 0.62, 0, g, { cast: true });  // breech & cradle
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 10), steel);
+        tube.rotation.z = -1.25; tube.position.set(0.75, 1.05, 0);
+        g.add(tube);
+        const spokeMat = mat(0x453322, 0.82);
+        for (const wz of [-0.88, 0.88]) {
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 7, 14), mat(0x3a3228, 0.8));
+          rim.position.set(0.25, 0.52, wz);
+          g.add(rim);
+          for (let s = 0; s < 3; s++) {
+            const spk = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.96, 5), spokeMat);
+            spk.position.set(0.25, 0.52, wz);
+            spk.rotation.z = (s * Math.PI) / 3;
+            g.add(spk);
+          }
         }
-      }
-      for (const sz of [-0.45, 0.45]) {
-        const trail = box(1.9, 0.14, 0.14, gunMat, -1.0, 0.25, sz * 1.35, g, { cast: true });
-        trail.rotation.y = sz < 0 ? 0.28 : -0.28;
+        for (const sz of [-0.45, 0.45]) {
+          const trail = box(1.9, 0.14, 0.14, gunMat, -1.0, 0.25, sz * 1.35, g, { cast: true });
+          trail.rotation.y = sz < 0 ? 0.28 : -0.28;
+        }
       }
     } else if (spec.id === 'cs_mortar') {
       // Twin mortar battery + PBR ammo shell crates
@@ -210,7 +216,13 @@ function spawnTargetMesh(spec) {
       }
       box(1.1, 0.55, 0.8, S.pbr?.crateMat || 0x5c4a32, -0.75, 0.28, 0, g, { cast: true });
     } else if (spec.id === 'px_truck1' || spec.id === 'px_truck2') {
-      buildTruckMesh(g);
+      if (S.ASSETS.truck) {
+        g.add(fitModel(S.ASSETS.truck, 4.6, { bottom: true, rotY: Math.PI / 2 }));
+        const hb = box(4.2, 1.8, 1.9, S.HITBOX_MAT, 0, 0.95, 0, g);
+        hitboxes.push(hb);
+      } else {
+        buildTruckMesh(g);
+      }
     } else if (spec.id === 'hr_rail1') {
       // Railway switch box + stacked demolition sleepers & signal mast
       box(1.4, 0.9, 1.4, 0x3b3832, 0, 0.45, 0, g, { cast: true });

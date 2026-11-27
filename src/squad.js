@@ -97,9 +97,10 @@ export function applySquadModels() {
     const wrap = new THREE.Group();
     let living = null, animCtrl = null;
     if (S.ASSETS.chinese) {
-      const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
+      const chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
+      const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
       wrap.add(s);
-      if (hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese)) {
+      if (chRigged) {
         animCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
       } else {
         living = makeLiving(s, { rimColor: 0x8ec8ff, rimInt: 0.36 });

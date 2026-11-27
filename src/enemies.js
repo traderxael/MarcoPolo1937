@@ -244,9 +244,10 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
 
   let model = null, living = null, animCtrl = null;
   if (S.ASSETS.enemy) {
-    model = fitModel(S.ASSETS.enemy, 2.55, { bottom: true, rotY: -0.45, tint: spec.tint, noCastShadow: true, clothMicroNormal: true });
+    const enemyRigged = hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy);
+    model = fitModel(S.ASSETS.enemy, 2.55, { bottom: true, rotY: enemyRigged ? 0 : -0.45, tint: spec.tint, noCastShadow: true, clothMicroNormal: true });
     g.add(model);
-    if (hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy)) {
+    if (enemyRigged) {
       animCtrl = createAnimController(model, S.ASSET_ANIMS.enemy);
     } else {
       living = makeLiving(model, { rimColor: 0xffb388, rimInt: 0.42 });

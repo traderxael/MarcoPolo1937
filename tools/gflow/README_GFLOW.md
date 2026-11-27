@@ -95,4 +95,27 @@ Para reemplazar o añadir armas, tanquetas o defensores en 3D a 60 FPS:
    Claves soportadas en `"models"`:
    - `mp18`: reemplaza el viewmodel de la MP-18 (`src/weapons.js`).
    - `tankette`: reemplaza la Tanqueta Tipo 94 enemiga (`src/enemies.js`).
-   - O cualquiera de las claves existentes de `MODEL_URLS` en `src/config.js` (`rifle`, `dadao`, `lantern`, `cart`, `crate`, `sandbag`, `barricade`, `pavilion`).
+   - `cannon`: reemplaza el cañón de asedio Tipo 92 de Shanghái (`src/story.js`).
+   - `truck`: reemplaza los camiones de suministros de Pingxingguan (`src/story.js`).
+   - O cualquiera de las claves existentes de `MODEL_URLS` en `src/config.js`.
+
+---
+
+## 5. Wrapper PowerShell + Pipeline Gemini Omni 1.2 Flash
+
+- **Wrapper 1-click Google Flow**:
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools/gflow/generate_assets.ps1 -DryRun
+  powershell -ExecutionPolicy Bypass -File tools/gflow/generate_assets.ps1 -Login -Only videos
+  ```
+- **Cinemáticas con Gemini Omni 1.2 Flash** (`tools/omni/generate_cinematics.py`):
+  ```powershell
+  pip install -U google-genai
+  $env:GEMINI_API_KEY="tu_clave"
+  python tools/omni/generate_cinematics.py --dry-run
+  python tools/omni/generate_cinematics.py --scene all --resolution 720p --duration 8s
+  ```
+- **Pipeline maestro local 1-click** (`tools/pipeline_all.ps1`):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File tools/pipeline_all.ps1
+  ```
