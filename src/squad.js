@@ -107,12 +107,30 @@ export function applySquadModels() {
     } else {
       wrap.add(buildProceduralDefender());
     }
-    if (!spSpec.fallen) addChinese29thGear(wrap);
+    const upperRig = new THREE.Group();
+    upperRig.position.y = 1.05;
+    const gearOff = new THREE.Group();
+    gearOff.position.y = -1.05;
+    upperRig.add(gearOff);
+    wrap.add(upperRig);
+
+    let riflePivot = null;
+    if (!spSpec.fallen) {
+      addChinese29thGear(gearOff);
+      riflePivot = new THREE.Group();
+      riflePivot.position.set(0.30, 1.32, 0.30);
+      const rStk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.68), mat(0x5c3c22, 0.85));
+      const rBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.85, 6), mat(0x282b2e, 0.45, 0.78));
+      rBbl.rotation.x = Math.PI / 2;
+      rBbl.position.set(0, 0.03, 0.38);
+      riflePivot.add(rStk, rBbl);
+      gearOff.add(riflePivot);
+    }
     const allyFlash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
     allyFlash.rotation.x = Math.PI / 2;
-    allyFlash.position.set(0.32, 1.48, 0.78);
+    allyFlash.position.set(0.30, 1.36, 1.12);
     allyFlash.visible = false;
-    wrap.add(allyFlash);
+    gearOff.add(allyFlash);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = !spSpec.fallen;
     wrap.add(sp);
@@ -128,6 +146,9 @@ export function applySquadModels() {
     S.playerBoxes.push(col);
     S.defenders.push({
       s: wrap,
+      upperRig,
+      gearOff,
+      riflePivot,
       living,
       animCtrl,
       flash: allyFlash,
@@ -253,12 +274,25 @@ export function updateSquad(dt, t) {
 
     d.fireAnim = Math.max(0, d.fireAnim - dt);
     if (d.flash) d.flash.visible = d.fireAnim > 0.16;
-    if (d.s.userData.ribbonMesh) {
-      d.s.userData.ribbonMesh.rotation.z = -0.35 + Math.sin(t * 7.2 + d.phase) * 0.24;
-      d.s.userData.ribbonMesh.rotation.x = Math.cos(t * 5.4 + d.phase) * 0.14;
+    const rib = d.gearOff?.userData?.ribbonMesh || d.s.userData.ribbonMesh;
+    if (rib) {
+      rib.rotation.z = -0.35 + Math.sin(t * 7.2 + d.phase) * 0.24;
+      rib.rotation.x = Math.cos(t * 5.4 + d.phase) * 0.14;
     }
-    if (d.s.userData.m35Helmet) {
-      d.s.userData.m35Helmet.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
+    const m35 = d.gearOff?.userData?.m35Helmet || d.s.userData.m35Helmet;
+    if (m35) {
+      m35.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
+    }
+    if (d.upperRig) {
+      const stride = Math.sin((t + d.phase) * 8.5);
+      const coverDuck = (S.squadOrder === 'cover' && !moving) ? 1 : 0;
+      d.upperRig.position.y = (coverDuck ? 0.84 : 1.05) + Math.abs(stride) * 0.045 * (moving ? 1 : 0);
+      d.upperRig.rotation.y = stride * 0.10 * (moving ? 1 : 0);
+      d.upperRig.rotation.x = -d.fireAnim * 0.30;
+    }
+    if (d.riflePivot) {
+      d.riflePivot.position.z = 0.30 - d.fireAnim * 0.16;
+      d.riflePivot.rotation.x = -d.fireAnim * 0.22;
     }
     let target = null;
     if (S.alive && !S.paused) target = pickAllyTarget(d, S.squadOrder);
@@ -269,7 +303,7 @@ export function updateSquad(dt, t) {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       d.s.rotation.y += diff * Math.min(1, dt * 4);
-      if (d.living) d.living.set(moving ? 0.9 : 0, 0.9 + d.fireAnim * 1.2, 0, 0);
+      if (d.living) d.living.set(moving ? 0.9 : 0, 0.9 + d.fireAnim * 1.2, 0, 0, { fire: d.fireAnim * 2.6, crouch: S.squadOrder === 'cover' && !moving ? 0.55 : 0 });
       if (d.animCtrl) {
         if (d.fireAnim > 0.1 && d.animCtrl.has('fire')) d.animCtrl.playOnce('fire', 0.05, 0.2);
         else d.animCtrl.fadeTo(moving ? 'walk' : 'aim', 0.14);

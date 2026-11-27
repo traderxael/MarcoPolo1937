@@ -216,7 +216,14 @@ export function setupPlayerAvatarMesh() {
   } else {
     S.playerAvatarBody.add(buildProceduralPlayerFallback());
   }
-  addChinese29thGear(S.playerAvatarBody);
+  S.playerGearRig = new THREE.Group();
+  S.playerGearRig.position.y = 1.05;
+  const pOff = new THREE.Group();
+  pOff.position.y = -1.05;
+  S.playerGearRig.add(pOff);
+  S.playerAvatarBody.add(S.playerGearRig);
+  addChinese29thGear(pOff);
+  S.playerGearOff = pOff;
 }
 
 export function applyWeaponModels() {
@@ -378,6 +385,7 @@ export function throwGrenade() {
   if (!S.alive || S.paused || S.cinematic) return;
   if (S.grenades <= 0) { if (S.hooks.showMsg) S.hooks.showMsg('SIN GRANADAS · RECOGE SUMINISTROS [E]', 1.1); playDryFire(); return; }
   S.grenades--;
+  S.throwAnim = 1.0;
   const g = new THREE.Group();
   const handle = new THREE.Mesh(GREN_HANDLE_GEO, mat(0x6b4423, 0.9));
   const head = new THREE.Mesh(GREN_HEAD_GEO, mat(0x2f352e, 0.7, 0.4));
@@ -433,6 +441,7 @@ export function throwMolotov() {
   if (!S.alive || S.paused || S.cinematic) return;
   if (S.molotovs <= 0) { if (S.hooks.showMsg) S.hooks.showMsg('SIN MOLOTOV · COMPRA O RECOGE SUMINISTROS', 1.1); playDryFire(); return; }
   S.molotovs--;
+  S.throwAnim = 1.0;
   const m = new THREE.Mesh(MOLO_BOTTLE_GEO, mat(0x3a6432, 0.25, 0.1));
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(S.camera.quaternion);
   m.position.copy(S.player.pos).addScaledVector(dir, 0.7);
@@ -459,6 +468,7 @@ export function useBandage() {
   if (S.bandages <= 0) { if (S.hooks.showMsg) S.hooks.showMsg('SIN VENDAJES · COMPRA O RECOGE SUMINISTROS', 1.1); return; }
   if (S.player.hp >= 99) { if (S.hooks.showMsg) S.hooks.showMsg('SALUD AL MÁXIMO', 0.9); return; }
   S.bandages--;
+  S.healAnim = 1.0;
   S.player.hp = Math.min(100, S.player.hp + 38);
   playBandageSound();
   if (S.hooks.showMsg) S.hooks.showMsg('VENDAJE APLICADO (+38 SALUD)', 1.2);
@@ -655,6 +665,7 @@ export function fireMG() {
   S.bloomHoldTimer = 0.14;
   if (S.mgHeat >= 1.0) { S.mgOverheated = true; if (S.hooks.showMsg) S.hooks.showMsg('¡CAÑÓN SOBRECALENTADO!', 1.4); }
   S.recoil = 0.55;
+  S.mgRecoil = 1.0;
   playGunshot('mg');
   if (S.mgFlash) {
     S.mgFlash.visible = true; S.flashTimer = 0.05; S.mgFlash.updateWorldMatrix(true, false);

@@ -247,6 +247,7 @@ export function updateLootDrops(dt, t) {
     if (d.pickupDelay > 0) d.pickupDelay = Math.max(0, d.pickupDelay - dt);
     if (d.box) {
       d.box.rotation.y += dt * 2.1;
+      d.box.rotation.z = Math.sin(t * 2.4 + i) * 0.08;
       d.box.position.y = 0.28 + Math.sin(t * 3.5 + i) * 0.06;
     }
     if (d.ring) {

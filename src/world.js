@@ -82,7 +82,7 @@ function prepareLivingGeometry(geo) {
   return bounds;
 }
 
-// Smooth C1-continuous GPU character deformation + Fresnel rim lighting
+// Smooth C1-continuous GPU character deformation + Fresnel rim lighting (v4: full stride, twist, recoil, crouch, run, jump)
 export function makeLiving(model, opt = {}) {
   const uniforms = [];
   const materials = [];
@@ -97,6 +97,7 @@ export function makeLiving(model, opt = {}) {
     materials.push(o.material);
     const u = {
       uTime: { value: 0 }, uWalk: { value: 0 }, uAim: { value: 0 }, uHit: { value: 0 }, uDeath: { value: 0 },
+      uFire: { value: 0 }, uCrouch: { value: 0 }, uRun: { value: 0 }, uJump: { value: 0 },
       uBot: { value: botY }, uHip: { value: hipY }, uShoulder: { value: shoulderY }, uCx: { value: cx }, uSpanX: { value: spanX },
       uRimColor: { value: rimCol.clone() }, uRimPower: { value: rimPower }, uRimInt: { value: rimInt }
     };
@@ -104,22 +105,31 @@ export function makeLiving(model, opt = {}) {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>
-          uniform float uTime, uWalk, uAim, uHit, uDeath, uBot, uHip, uShoulder, uCx, uSpanX;
+          uniform float uTime, uWalk, uAim, uHit, uDeath, uFire, uCrouch, uRun, uJump;
+          uniform float uBot, uHip, uShoulder, uCx, uSpanX;
           vec2 rot2(vec2 v, float a){ float s=sin(a), c=cos(a); return vec2(c*v.x - s*v.y, s*v.x + c*v.y); }
         `)
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           float legW = 1.0 - smoothstep(uBot, uHip, position.y);
           float sideW = clamp((position.x - uCx) / (0.16 * uSpanX), -1.0, 1.0);
-          float legAng = sin(uTime * 8.5) * uWalk * 0.42 * sideW * legW;
+          float stride = sin(uTime * 9.0);
+          float legAng = stride * uWalk * 0.56 * sideW * legW;
           vec2 legD = rot2(vec2(position.y - uHip, position.z), legAng);
           transformed.y = mix(transformed.y, uHip + legD.x, legW);
           transformed.z = mix(transformed.z, legD.y, legW);
+          transformed.y += abs(stride) * 0.045 * uWalk * (1.0 - legW * 0.4) + uJump * 0.14 * legW;
 
           float upperW = smoothstep(uHip, uShoulder, position.y);
-          float breath = sin(uTime * 2.4) * 0.012 * upperW;
-          transformed.y += breath;
-          transformed.z += (uAim * 0.06 - uDeath * 0.04) * upperW;
-          transformed.x += sin(uTime * 55.0) * uHit * 0.045 * upperW;
+          float armW = smoothstep(0.22 * uSpanX, 0.46 * uSpanX, abs(position.x - uCx)) * upperW;
+          vec2 twist = rot2(vec2(transformed.x - uCx, transformed.z), stride * 0.13 * uWalk * upperW);
+          transformed.x = mix(transformed.x, uCx + twist.x, upperW);
+          transformed.z = mix(transformed.z, twist.y, upperW);
+          transformed.z -= stride * 0.12 * uWalk * sideW * armW;
+
+          float breath = sin(uTime * 2.4) * 0.014 * upperW;
+          transformed.y += breath - uCrouch * 0.22 * upperW - uDeath * 0.16 * upperW;
+          transformed.z += (uAim * 0.065 + uRun * 0.11 - uFire * 0.10 - uDeath * 0.06 - uHit * 0.08) * upperW;
+          transformed.x += sin(uTime * 58.0) * uHit * 0.075 * upperW;
         `);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
@@ -131,14 +141,19 @@ export function makeLiving(model, opt = {}) {
           totalEmissiveRadiance += mix(uRimColor, vec3(1.0, 0.28, 0.14), clamp(uHit * 1.4, 0.0, 1.0)) * fresnelRim * (uRimInt + uHit * 0.65);
         `);
     };
-    o.material.customProgramCacheKey = () => 'living-v3-rim';
+    o.material.customProgramCacheKey = () => 'living-v4-full';
     uniforms.push(u);
   });
   return {
     time: (t) => { for (const u of uniforms) u.uTime.value = t; },
-    set: (walk, aim, hit, death) => {
+    set: (walk, aim, hit, death, extra = null) => {
+      const fire = extra?.fire || 0;
+      const crouch = extra?.crouch || 0;
+      const run = extra?.run || 0;
+      const jump = extra?.jump || 0;
       for (const u of uniforms) {
         u.uWalk.value = walk; u.uAim.value = aim; u.uHit.value = hit; u.uDeath.value = death;
+        u.uFire.value = fire; u.uCrouch.value = crouch; u.uRun.value = run; u.uJump.value = jump;
       }
     },
     setRim: (hex) => { for (const u of uniforms) u.uRimColor.value.setHex(hex); },
@@ -199,6 +214,7 @@ function makeTheaterCtx(id) {
     lanterns: [],
     shootableLanterns: [],
     fireLights: [],
+    animProps: [],
     supplyCrate: null,
     supplyPos: { x: 32, z: 3.2 },
     mgEmplacement: null,
@@ -446,6 +462,7 @@ function addBattlefieldPropsTo(ctx, opts = {}) {
     coals.position.y = 0.78;
     bg.add(drum, coals);
     ctx.root.add(bg);
+    ctx.animProps.push({ type: 'brazier', mesh: coals, x: bx, z: bz, ph: bx * 0.3 + bz });
   }
   if (opts.stele) {
     const [sx, sz] = opts.stele;
@@ -757,11 +774,15 @@ function buildBridgeTheater() {
     const w = 5 + Math.random() * 5, h = 4 + Math.random() * 5;
     box(w, h, w, 0x474135, 88 + Math.random() * 34, h / 2, -28 + Math.random() * 56, ctx.root);
   }
-  // Red lanterns + fire beacons on Wanping walls
+  // Red lanterns + fire beacons on Wanping walls (swinging in night wind)
   for (const z of [-4.5, 4.5]) {
+    const lPivot = new THREE.Group();
+    lPivot.position.set(W - 3.2, 8.7, z);
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.28, 0.16) }));
-    l.position.set(W - 3.2, 8.2, z);
-    ctx.root.add(l);
+    l.position.y = -0.5;
+    lPivot.add(l);
+    ctx.root.add(lPivot);
+    ctx.animProps.push({ type: 'lantern', mesh: lPivot, ph: z });
   }
   for (const [fx, fy, fz] of [[73, 12.2, -11], [73, 12.2, 11]]) {
     const fl = new THREE.PointLight(0xff6b28, 12, 26, 2);
@@ -1242,6 +1263,7 @@ export function activateTheater(theaterId) {
   S.lanterns = active.lanterns;
   S.shootableLanterns = active.shootableLanterns;
   S.wanpingFireLights = active.fireLights;
+  S.animProps = active.animProps || [];
   S.supplyCrate = active.supplyCrate;
   S.supplyCratePos = { ...active.supplyPos };
   S.mgEmplacement = active.mgEmplacement;
@@ -1501,6 +1523,20 @@ export function updateWorld(dt, t) {
       spawnFireParticle(new THREE.Vector3(wf.x + (Math.random() - 0.5) * 1.4, wf.y, wf.z + (Math.random() - 0.5) * 1.4), 0xff7722, 2.0, 0.85);
     }
   }
+  if (S.animProps && S.animProps.length) {
+    for (const ap of S.animProps) {
+      if (ap.type === 'lantern') {
+        ap.mesh.rotation.z = Math.sin(t * 2.1 + ap.ph) * 0.14;
+        ap.mesh.rotation.x = Math.cos(t * 1.6 + ap.ph) * 0.08;
+      } else if (ap.type === 'brazier') {
+        const sc = 0.92 + Math.sin(t * 9.5 + ap.ph) * 0.14;
+        ap.mesh.scale.set(sc, 0.48 * sc, sc);
+        if (S.gfxLevel !== 'low' && Math.random() < dt * 3.2) {
+          spawnFireParticle(new THREE.Vector3(ap.x + (Math.random() - 0.5) * 0.25, DECK_TOP + 0.86, ap.z + (Math.random() - 0.5) * 0.25), 0xff8a2c, 1.9, 0.35);
+        }
+      }
+    }
+  }
   const st = S.skyTheatre;
   if (st && st.grp.visible) {
     for (const b of st.beams) {
@@ -1508,6 +1544,7 @@ export function updateWorld(dt, t) {
       b.pivot.rotation.x = Math.cos(t * 0.21 + b.ph) * 0.28;
     }
     st.flight.position.x += dt * 11.5;
+    st.flight.rotation.x = Math.sin(t * 0.9) * 0.075;
     if (st.flight.position.x > 165) {
       st.flight.position.x = -165;
       st.flight.position.z = -58 + Math.random() * 36;

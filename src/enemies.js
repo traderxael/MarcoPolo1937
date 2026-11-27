@@ -90,9 +90,17 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   eflash.visible = false;
   g.add(eflash);
 
-  // Role headgear & historically grounded 1937 IJA equipment silhouette
+  // Articulación superior para bobbing, torsión de paso, retroceso de disparo y crouch
+  const upperRig = new THREE.Group();
+  upperRig.position.y = 1.05;
+  const gearRoot = new THREE.Group();
+  gearRoot.position.y = -1.05;
+  upperRig.add(gearRoot);
+  g.add(upperRig);
+
   let helmetMesh = null;
   let antennaMesh = null;
+  let gunPivot = null;
   if (role === 'officer') {
     const cap = new THREE.Group();
     cap.position.set(0, 2.27, 0.03);
@@ -104,10 +112,9 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xe8c87a, 0.35, 0.8));
     star.position.set(0, 0.02, 0.195);
     cap.add(crown, band, visor, star);
-    g.add(cap);
+    gearRoot.add(cap);
     helmetMesh = cap;
 
-    // Banda diagonal Sam Browne + vaina de katana en la cadera
     const sash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.46), mat(0x9a261e, 0.78));
     sash.position.set(0, 1.52, 0.02);
     sash.rotation.z = 0.52;
@@ -116,7 +123,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     const hipScab = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.065), STEEL_IJA_MAT);
     hipScab.position.set(-0.34, 0.92, -0.14);
     hipScab.rotation.set(0.65, 0, 0.14);
-    g.add(sash, belt, hipScab);
+    gearRoot.add(sash, belt, hipScab);
   } else {
     const hGrp = new THREE.Group();
     hGrp.position.set(0, 2.21, 0.02);
@@ -127,37 +134,35 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xc7a352, 0.4, 0.7));
     star.position.set(0, 0.09, 0.21);
     hGrp.add(dome, brim, star);
-    // Cubrenuca de tela (bochokin) característico del IJA
     if (role === 'rifleman' || role === 'charger') {
       const flap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), CANVAS_IJA_MAT);
       flap.position.set(0, -0.06, -0.20);
       flap.rotation.x = 0.16;
       hGrp.add(flap);
     }
-    g.add(hGrp);
+    gearRoot.add(hGrp);
     helmetMesh = hGrp;
 
-    // Mochila rectangular japonesa + manta enrollada (silhouette) + cartucheras Tipo 38 + cantimplora
     if (role !== 'mortar') {
       const pack = new THREE.Mesh(PACK_GEO, CANVAS_IJA_MAT);
       pack.position.set(0, 1.44, -0.29);
       const roll = new THREE.Mesh(ROLL_GEO, mat(0x55523b, 0.95));
       roll.rotation.z = Math.PI / 2;
       roll.position.set(0, 1.70, -0.28);
-      g.add(pack, roll);
+      gearRoot.add(pack, roll);
     }
     const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.075, 0.42), LEATHER_MAT);
     belt.position.set(0, 1.08, 0);
-    g.add(belt);
+    gearRoot.add(belt);
     for (const px of [-0.18, 0.18]) {
       const pouch = new THREE.Mesh(POUCH_GEO, LEATHER_MAT);
       pouch.position.set(px, 1.10, 0.23);
-      g.add(pouch);
+      gearRoot.add(pouch);
     }
     const canteen = new THREE.Mesh(CANTEEN_GEO, mat(0x4b4e42, 0.72, 0.28));
     canteen.position.set(0.34, 1.04, -0.05);
     canteen.rotation.z = -0.18;
-    g.add(canteen);
+    gearRoot.add(canteen);
   }
 
   let glint = null;
@@ -168,40 +173,43 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     );
     glint.position.set(0.38, 1.48, 0.95);
     glint.visible = false;
-    g.add(glint);
+    gearRoot.add(glint);
     const hood = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.54), mat(0x3a4734, 0.98));
     hood.position.set(0, 2.12, -0.04);
+    gearRoot.add(hood);
+
+    gunPivot = new THREE.Group();
+    gunPivot.position.set(0.36, 1.38, 0.28);
     const stk = new THREE.Mesh(STOCK_GEO, WOOD_IJA_MAT);
-    stk.position.set(0.36, 1.36, 0.28);
     const longBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 1.05, 6), STEEL_IJA_MAT);
     longBbl.rotation.x = Math.PI / 2;
-    longBbl.position.set(0.36, 1.40, 0.64);
+    longBbl.position.set(0, 0.02, 0.36);
     const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.34, 6), mat(0x1e2022, 0.32, 0.88));
     scope.rotation.x = Math.PI / 2;
-    scope.position.set(0.36, 1.46, 0.45);
-    g.add(hood, stk, longBbl, scope);
+    scope.position.set(0, 0.08, 0.17);
+    gunPivot.add(stk, longBbl, scope);
+    gearRoot.add(gunPivot);
   } else if (role === 'charger' || role === 'rifleman' || role === 'grenadier') {
-    // Fusil Arisaka Tipo 38 en porte + bayoneta larga Tipo 30 en asaltantes
-    const gun = new THREE.Group();
-    gun.position.set(0.34, 1.24, 0.34);
+    gunPivot = new THREE.Group();
+    gunPivot.position.set(0.34, 1.24, 0.34);
     const stk = new THREE.Mesh(STOCK_GEO, WOOD_IJA_MAT);
     const bbl = new THREE.Mesh(BARREL_GEO, STEEL_IJA_MAT);
     bbl.rotation.x = Math.PI / 2;
     bbl.position.set(0, 0.035, 0.38);
-    gun.add(stk, bbl);
+    gunPivot.add(stk, bbl);
     if (role === 'charger') {
       const bay = new THREE.Mesh(BAYO_GEO, mat(0xd8e0e6, 0.22, 0.9));
       bay.rotation.x = Math.PI / 2;
       bay.position.set(0, 0.03, 0.92);
-      gun.add(bay);
+      gunPivot.add(bay);
     }
-    g.add(gun);
+    gearRoot.add(gunPivot);
     if (role === 'grenadier') {
       for (const [gx, gy] of [[-0.14, 1.54], [0.0, 1.46], [0.14, 1.38]]) {
         const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), mat(0x2f352e, 0.6, 0.4));
         gr.position.set(gx, gy, 0.27);
         gr.rotation.z = 0.25;
-        g.add(gr);
+        gearRoot.add(gr);
       }
     }
   }
@@ -220,7 +228,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.015), mat(0xc83226, 0.72));
     tassel.position.set(0.03, -0.52, -0.02);
     katana.add(blade, tsuba, hilt, tassel);
-    g.add(katana);
+    gearRoot.add(katana);
   } else if (role === 'mortar') {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.94, 8), mat(0x2f3430, 0.75, 0.45));
     tube.position.set(-0.32, 1.46, -0.22);
@@ -231,7 +239,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     pack.position.set(0, 1.46, -0.28);
     antennaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 1.05, 4), mat(0x7c8288, 0.4, 0.7));
     antennaMesh.position.set(0.16, 2.08, -0.34);
-    g.add(tube, baseplate, pack, antennaMesh);
+    gearRoot.add(tube, baseplate, pack, antennaMesh);
   }
 
   let model = null, living = null, animCtrl = null;
@@ -253,11 +261,11 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   const stopDist = spec.stopDistBase + ((role === 'charger' || role === 'officer') ? 0 : Math.random() * 11);
   const maxHp = Math.round(spec.hp * diff.enemyHp);
   g.userData = {
-    torso, head, eflash, glint, katana, helmetMesh, antennaMesh, shadowProxy, role, spec, lane, stopDist, hp: maxHp,
+    torso, head, eflash, glint, katana, helmetMesh, antennaMesh, upperRig, gunPivot, shadowProxy, role, spec, lane, stopDist, hp: maxHp,
     fireT: 0.7 + Math.random() * 1.1, pauseT: 0, flashT: 0, glintT: 0,
     suppressT: 0, coverT: 0, flankSign: (Math.random() < 0.5 ? -1 : 1),
     dead: false, deathT: 1, whistlePlayed: false,
-    model, living, animCtrl, walk: 0, aim: 0, hitT: 0, fireAnim: 0, phase: Math.random() * 6.28
+    model, living, animCtrl, walk: 0, aim: 0, hitT: 0, fireAnim: 0, throwAnim: 0, phase: Math.random() * 6.28
   };
   torso.userData.enemy = g;
   head.userData.enemy = g;
@@ -389,6 +397,7 @@ export function spawnTankette() {
   turret.castShadow = !hasGlb;
   turretPivot.add(turret);
 
+  let barrelMesh = null;
   if (!hasGlb) {
     const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.22, 8), armorMat);
     cupola.position.set(-0.1, 0.4, 0);
@@ -396,9 +405,9 @@ export function spawnTankette() {
     hatchRim.rotation.x = Math.PI / 2;
     hatchRim.position.set(-0.1, 0.51, 0);
     const mantlet = box(0.28, 0.26, 0.36, 0x353935, 0.72, 0.02, 0.1, turretPivot);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 1.45, 8), mat(0x24282b, 0.45, 0.75));
-    barrel.rotation.z = Math.PI / 2; barrel.position.set(1.36, 0.04, 0.1);
-    turretPivot.add(cupola, hatchRim, mantlet, barrel);
+    barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 1.45, 8), mat(0x24282b, 0.45, 0.75));
+    barrelMesh.rotation.z = Math.PI / 2; barrelMesh.position.set(1.36, 0.04, 0.1);
+    turretPivot.add(cupola, hatchRim, mantlet, barrelMesh);
   }
 
   const tflash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
@@ -427,10 +436,10 @@ export function spawnTankette() {
   g.position.set(-50, DECK_TOP, 0.4);
   g.userData = {
     hp: maxHp, maxHp,
-    hull, visor, trkL, trkR, turret, turretPivot, tflash, wheels,
+    hull, visor, trkL, trkR, turret, turretPivot, barrelMesh, tflash, wheels,
     tracksHp: 130, visorHp: 110, turretHp: 150,
     tracksBroken: false, visorBroken: false, turretBroken: false,
-    dead: false, fireT: 2.0, burst: 0, burstT: 0, flashT: 0
+    dead: false, fireT: 2.0, burst: 0, burstT: 0, flashT: 0, barrelRecoil: 0, chassisPitch: 0
   };
   S.scene.add(g);
   S.tankette = g;
@@ -562,6 +571,7 @@ export function killEnemy(e, fromGrenade = false, opt = {}) {
 }
 
 function throwEnemyGrenade(e) {
+  if (e?.userData) e.userData.throwAnim = 0.55;
   const m = new THREE.Mesh(EGREN_GEO, EGREN_MAT);
   m.position.copy(e.position).add(new THREE.Vector3(0.3, 1.5, 0));
   S.scene.add(m);
@@ -576,6 +586,7 @@ function throwEnemyGrenade(e) {
 }
 
 function fireEnemyMortar(e) {
+  if (e?.userData) e.userData.throwAnim = 0.50;
   const zMin = S.currentTheater === 'bridge' ? -14.5 : -12.5;
   const zMax = S.currentTheater === 'bridge' ? 4.0 : 12.5;
   const tx = Math.max(-25, Math.min(62, S.player.pos.x + (Math.random() - 0.5) * 3.5));
@@ -745,22 +756,44 @@ export function updateEnemies(dt, t) {
     u.aim += (aimTarget - u.aim) * Math.min(1, dt * 4);
     u.hitT = Math.max(0, u.hitT - dt);
     u.fireAnim = Math.max(0, u.fireAnim - dt);
+    u.throwAnim = Math.max(0, (u.throwAnim || 0) - dt);
+    const isSprint = moving && (u.role === 'charger' || u.role === 'officer');
+
     if (u.animCtrl) {
       if (u.fireAnim > 0.12 && u.animCtrl.has('fire')) u.animCtrl.playOnce('fire', 0.06, 0.25);
       else if (u.hitT > 0.12 && u.animCtrl.has('hit')) u.animCtrl.playOnce('hit', 0.05, 0.22);
-      else if (moving) u.animCtrl.fadeTo((u.role === 'charger' || u.role === 'officer') ? 'run' : 'walk', 0.14);
+      else if (moving) u.animCtrl.fadeTo(isSprint ? 'run' : 'walk', 0.14);
       else if (u.aim > 0.5) u.animCtrl.fadeTo('aim', 0.15);
       else u.animCtrl.fadeTo('idle', 0.18);
       u.animCtrl.update(dt);
     } else if (u.living) {
       u.living.time(t + u.phase);
-      u.living.set(u.walk, u.aim + u.fireAnim * 1.6, u.hitT * 3, 0);
+      u.living.set(u.walk, u.aim + u.fireAnim * 1.6, u.hitT * 3, 0, {
+        fire: u.fireAnim * 2.5,
+        crouch: suppressedDuck ? 1 : 0,
+        run: isSprint ? 1 : 0
+      });
+    }
+    if (u.upperRig) {
+      const stride = Math.sin((t + u.phase) * 9.0);
+      const bob = Math.abs(stride) * 0.055 * u.walk;
+      u.upperRig.position.y = (suppressedDuck ? 0.78 : 1.05) + bob;
+      u.upperRig.rotation.y = stride * 0.12 * u.walk + Math.sin(u.throwAnim * Math.PI) * 0.45;
+      u.upperRig.rotation.x = (isSprint ? 0.15 : 0) - u.fireAnim * 0.34 - u.hitT * 0.48 + Math.sin(u.throwAnim * Math.PI) * 0.32;
+      u.upperRig.rotation.z = Math.sin((t + u.phase) * 45) * u.hitT * 0.22;
+    }
+    if (u.gunPivot) {
+      const lunge = (u.role === 'charger' && d < 8) ? Math.max(0, Math.sin(t * 7 + u.phase)) * 0.24 : 0;
+      u.gunPivot.position.z = (u.role === 'sniper' ? 0.28 : 0.34) - u.fireAnim * 0.22 + lunge;
+      u.gunPivot.rotation.x = suppressedDuck ? 0.45 : (-u.aim * 0.12 - u.fireAnim * 0.28);
     }
     if (u.antennaMesh) {
       u.antennaMesh.rotation.z = Math.sin(t * 7.5 + u.phase) * (0.04 + u.walk * 0.14);
     }
     if (u.katana) {
-      u.katana.rotation.x = 0.85 + Math.sin(t * 9.0 + u.phase) * (0.06 + u.fireAnim * 1.1);
+      const slash = u.fireAnim > 0.01 ? Math.sin((1 - u.fireAnim / 0.35) * Math.PI) : 0;
+      u.katana.rotation.x = (isSprint ? 0.25 : 0.85) + Math.sin(t * 9.0 + u.phase) * 0.08 - slash * 1.65;
+      u.katana.rotation.z = -0.2 - slash * 0.85;
     }
     e.rotation.z = Math.sin(t * 4.25 + u.phase) * 0.03 * u.walk;
 
@@ -933,6 +966,8 @@ export function updateEnemies(dt, t) {
       if (tu.burstT <= 0) {
         tu.burst--; tu.burstT = 0.15;
         tu.flashT = 0.06;
+        tu.barrelRecoil = 0.28;
+        tu.chassisPitch = 0.045;
         if (tu.tflash) tu.tflash.visible = true;
         const from = new THREE.Vector3();
         tu.tflash.updateWorldMatrix(true, false);
@@ -958,5 +993,10 @@ export function updateEnemies(dt, t) {
         }
       }
     }
+    if (tu.barrelRecoil > 0) tu.barrelRecoil = Math.max(0, tu.barrelRecoil - dt * 2.2);
+    if (tu.chassisPitch > 0) tu.chassisPitch = Math.max(0, tu.chassisPitch - dt * 0.35);
+    if (tu.barrelMesh) tu.barrelMesh.position.x = 1.36 - tu.barrelRecoil;
+    if (tu.turretPivot) tu.turretPivot.rotation.z = tu.chassisPitch;
+    S.tankette.rotation.z = -tu.chassisPitch * 0.45;
   }
 }

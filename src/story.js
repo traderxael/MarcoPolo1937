@@ -569,6 +569,11 @@ export function updateStory(dt, t) {
         tgt.flashT -= dt;
         if (tgt.flashT <= 0 && tgt.flash) tgt.flash.visible = false;
       }
+      if (tgt.recoil > 0) tgt.recoil = Math.max(0, tgt.recoil - dt * 6.5);
+      if (tgt.headGroup) {
+        tgt.headGroup.position.y = 1.18 + tgt.recoil * 0.03;
+        tgt.headGroup.rotation.z = tgt.recoil * 0.08;
+      }
       tgt.fireT -= dt;
       if (tgt.fireT <= 0 && tgt.burst <= 0) {
         tgt.burst = 3;
@@ -580,6 +585,7 @@ export function updateStory(dt, t) {
         if (tgt.burstT <= 0) {
           tgt.burst--; tgt.burstT = 0.14;
           tgt.flashT = 0.06;
+          tgt.recoil = 1.0;
           if (tgt.flash) tgt.flash.visible = true;
           const from = new THREE.Vector3(tgt.x + 1.75, DECK_TOP + 1.2, tgt.z);
           if (tgt.flash) { tgt.flash.updateWorldMatrix(true, false); tgt.flash.getWorldPosition(from); }
@@ -610,6 +616,15 @@ export function updateStory(dt, t) {
     const b = S.plantedBombs[i];
     b.timer -= dt;
     b.tickT -= dt;
+    if (b.mesh) {
+      const rate = b.timer < 1.3 ? 18 : 8;
+      const pSc = 1.0 + Math.sin(t * rate) * 0.16;
+      b.mesh.scale.setScalar(pSc);
+      b.mesh.rotation.y += dt * (b.timer < 1.3 ? 5.5 : 2.2);
+      if (S.gfxLevel !== 'low' && Math.random() < dt * 9) {
+        spawnFireParticle(b.mesh.position.clone().add(new THREE.Vector3(0, 0.18, 0)), 0xffaa33, 1.8, 0.35);
+      }
+    }
     if (b.tickT <= 0) {
       b.tickT = b.timer < 1.3 ? 0.22 : 0.55;
       playBombTick(b.timer < 1.3);

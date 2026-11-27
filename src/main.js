@@ -6,7 +6,7 @@ import {
   MODEL_URLS, SQUAD_ORDERS, WAVE_BANNERS, WAVE_RADIOS, WAVES, WEAPONS
 } from './config.js';
 import { $, S, addScore, loadRecords, saveRecords, unlockMedal } from './state.js';
-import { clearPools, updatePools } from './pools.js';
+import { clearPools, spawnFireParticle, updatePools } from './pools.js';
 import { clearPhysicsBodies, updatePhysics } from './physics.js';
 import { speakNarration, stopNarration } from './voice.js';
 import {
@@ -981,8 +981,12 @@ function animate() {
         if (S.mgHead) {
           S.mgHead.rotation.order = 'YXZ';
           S.mgHead.rotation.y = S.yaw;
-          S.mgHead.rotation.x = viewPitch;
+          S.mgHead.rotation.x = viewPitch + S.mgRecoil * 0.04;
           S.mgHead.rotation.z = 0;
+          S.mgHead.position.set(Math.sin(S.yaw) * S.mgRecoil * 0.10, 1.05, Math.cos(S.yaw) * S.mgRecoil * 0.10);
+        }
+        if (S.mgHeat > 0.45 && S.gfxLevel !== 'low' && Math.random() < dt * 7) {
+          spawnFireParticle(new THREE.Vector3(S.mgPos.x, DECK_TOP + 1.15, S.mgPos.z), 0xd8dce0, 1.5, 0.35);
         }
         if (firingHeld && !S.mgOverheated) {
           if (S.mgTimer <= 0) fireMG();
@@ -1024,7 +1028,10 @@ function animate() {
           S.player.velY -= 21.0 * dt;
           S.player.feetY += S.player.velY * dt;
           if (S.player.feetY <= floorY) {
-            if (S.player.velY < -4.5) tone(110, 0.05, 0.07, 'sine', 58);
+            if (S.player.velY < -4.5) {
+              tone(110, 0.05, 0.07, 'sine', 58);
+              S.landDip = Math.min(0.11, Math.abs(S.player.velY) * 0.0085);
+            }
             S.player.feetY = floorY;
             S.player.velY = 0;
             S.player.onGround = true;
@@ -1096,7 +1103,27 @@ function animate() {
             S.playerLiving.time(t);
             const walkVal = (movingNow && S.player.onGround) ? (S.running && !S.aiming ? 1.35 : 1.0) : 0;
             const aimVal = (S.aiming || firingHeld) ? 1.0 : 0.25;
-            S.playerLiving.set(walkVal, aimVal, S.avatarHitT * 2.5, 0);
+            S.playerLiving.set(walkVal, aimVal, S.avatarHitT * 2.5, 0, {
+              fire: S.recoil * 1.4,
+              crouch: S.crouching ? 1 : 0,
+              run: (movingNow && S.running && !S.aiming) ? 1 : 0,
+              jump: S.player.onGround ? 0 : 1
+            });
+          }
+          if (S.playerGearRig) {
+            const pStride = Math.sin(t * 9.0) * ((movingNow && S.player.onGround) ? 1 : 0);
+            S.playerGearRig.position.y = 1.05 + Math.abs(pStride) * 0.045;
+            S.playerGearRig.rotation.y = pStride * 0.10;
+            S.playerGearRig.rotation.x = -S.recoil * 0.16;
+          }
+          const pRib = S.playerGearOff?.userData?.ribbonMesh;
+          if (pRib) {
+            pRib.rotation.z = -0.35 + Math.sin(t * 7.5) * 0.24;
+            pRib.rotation.x = Math.cos(t * 5.2) * 0.14;
+          }
+          const pM35 = S.playerGearOff?.userData?.m35Helmet;
+          if (pM35) {
+            pM35.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
           }
           S.avatarSword.visible = (S.current === 'sword');
           if (S.avatarSword.visible) {
@@ -1200,36 +1227,70 @@ function animate() {
       S.vmSwayX *= Math.pow(0.0008, dt);
       S.vmSwayY *= Math.pow(0.0008, dt);
       if (S.meleeSwing > 0) S.meleeSwing = Math.max(0, S.meleeSwing - dt * 3.2);
+      if (S.throwAnim > 0) S.throwAnim = Math.max(0, S.throwAnim - dt * 2.6);
+      if (S.healAnim > 0) S.healAnim = Math.max(0, S.healAnim - dt * 1.45);
+      if (S.landDip > 0) S.landDip = Math.max(0, S.landDip - dt * 0.35);
+      if (S.mgRecoil > 0) S.mgRecoil = Math.max(0, S.mgRecoil - dt * 6.8);
     }
     updateLockHint();
 
     const swingAng = Math.sin(S.meleeSwing * Math.PI);
-    S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15, -0.12 - swingAng * 0.8, -0.25 + swingAng * 0.5);
+    const parryRaise = S.current === 'sword' && S.parryTimer > 0 && S.meleeSwing <= 0.05 ? 1 : 0;
+    S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15 - parryRaise * 0.38, -0.12 - swingAng * 0.8 + parryRaise * 0.45, -0.25 + swingAng * 0.5 + parryRaise * 0.65);
     const targetVmX = (S.aiming && !WEAPONS[S.current].melee && S.reloadTimer <= 0) ? -0.22 : 0;
     const breathX = (S.aiming && S.reloadTimer <= 0) ? Math.sin(t * 1.9) * 0.0022 : Math.sin(t * 1.3) * 0.004;
     const breathY = (S.aiming && S.reloadTimer <= 0) ? Math.cos(t * 3.8) * 0.0016 : Math.cos(t * 2.6) * 0.003;
     const swayMult = (S.aiming && S.reloadTimer <= 0) ? 0.32 : 1.0;
 
-    let relDip = 0, relTiltX = 0, relTiltZ = 0;
+    let relDip = 0, relTiltX = 0, relTiltZ = 0, relP = 0;
     if (S.reloadTimer > 0) {
-      const p = 1 - S.reloadTimer / Math.max(0.1, S.reloadDuration || 1.5);
-      if (p < 0.35) {
-        const k = p / 0.35;
+      relP = 1 - S.reloadTimer / Math.max(0.1, S.reloadDuration || 1.5);
+      if (relP < 0.35) {
+        const k = relP / 0.35;
         relDip = -0.11 * k; relTiltX = -0.28 * k; relTiltZ = 0.24 * k;
-      } else if (p < 0.72) {
-        const k = Math.sin(((p - 0.35) / 0.37) * Math.PI);
+      } else if (relP < 0.72) {
+        const k = Math.sin(((relP - 0.35) / 0.37) * Math.PI);
         relDip = -0.12 - k * 0.045; relTiltX = -0.28 + k * 0.14; relTiltZ = 0.28;
       } else {
-        const k = 1 - (p - 0.72) / 0.28;
+        const k = 1 - (relP - 0.72) / 0.28;
         relDip = -0.11 * k; relTiltX = -0.22 * k + Math.sin(k * Math.PI) * 0.10; relTiltZ = 0.22 * k;
       }
     }
+    const healDip = Math.sin((S.healAnim || 0) * Math.PI) * 0.18;
 
     S.vmRes.vm.position.x += ((targetVmX + breathX + (S.vmSwayX || 0) * swayMult) - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
     S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14;
-    S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) + breathY + (S.vmSwayY || 0) * swayMult + relDip;
-    S.vmRes.vm.rotation.x = relTiltX;
+    S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) + breathY + (S.vmSwayY || 0) * swayMult + relDip - healDip - (S.landDip || 0);
+    S.vmRes.vm.rotation.x = relTiltX - healDip * 1.4;
     S.vmRes.vm.rotation.z = relTiltZ + (S.vmSwayX || 0) * 1.4 * swayMult;
+
+    // Animar brazos 3D en 1.ª persona (recarga, lanzamiento, vendaje, tajo con Dadao)
+    const arms = S.vmRes?.arms?.userData;
+    if (arms) {
+      const { leftArm, rightArm } = arms;
+      const thSin = Math.sin((S.throwAnim || 0) * Math.PI);
+      const hlSin = Math.sin((S.healAnim || 0) * Math.PI);
+      if (S.current === 'sword') {
+        rightArm.position.set(0.36, -0.38 - hlSin * 0.14, -0.24 - swingAng * 0.16);
+        rightArm.rotation.set(0.12 + swingAng * 0.95 - parryRaise * 0.4, 0.14 - swingAng * 0.4, parryRaise * 0.45);
+      } else {
+        const boltPush = (relP > 0.72) ? Math.sin(((relP - 0.72) / 0.28) * Math.PI) : 0;
+        rightArm.position.set(0.36, -0.34 - hlSin * 0.12, -0.20 + S.recoil * 0.04);
+        rightArm.rotation.set(0.12 - S.recoil * 0.14 + boltPush * 0.18, 0.14, 0);
+      }
+      if (leftArm.visible) {
+        const magPull = (relP > 0 && relP < 0.72) ? Math.sin((relP / 0.72) * Math.PI) : 0;
+        const baseLX = S.current === 'pistol' ? 0.24 : 0.08;
+        const baseLY = S.current === 'pistol' ? -0.39 : -0.34;
+        const baseLZ = S.current === 'pistol' ? -0.32 : -0.58;
+        leftArm.position.set(
+          baseLX + hlSin * 0.14,
+          baseLY - magPull * 0.18 + thSin * 0.14 - hlSin * 0.06,
+          baseLZ + magPull * 0.12 - thSin * 0.22
+        );
+        leftArm.rotation.set(0.14 + thSin * 0.65 - magPull * 0.45, -0.46 + hlSin * 0.55, 0.15 - hlSin * 0.35);
+      }
+    }
 
     if (activePlay) {
       if (S.rainActive) {
