@@ -1,0 +1,148 @@
+{
+  "portraits": [
+    {
+      "id": "ji_xingwen",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/ji_xingwen.png",
+      "prompt": "1937 archival black and white silver gelatin military portrait photograph of Chinese 29th Army Colonel Ji Xingwen at Marco Polo Bridge, weathered khaki Nationalist field uniform with collar tabs, Peaked cap with Blue Sky White Sun emblem, stern resolute expression, dramatic misty dawn lighting, authentic 1930s film grain"
+    },
+    {
+      "id": "jin_zhenzhong",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/jin_zhenzhong.png",
+      "prompt": "1937 vintage sepia-toned documentary portrait photograph of Chinese Major Jin Zhenzhong inside Wanping Fortress battlements, khaki officer tunic, leather Sam Browne belt, steel helmet strapped under chin, dust and smoke in background, authentic WWII Republican China photography"
+    },
+    {
+      "id": "dadao_captain",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/dadao_captain.png",
+      "prompt": "1937 dramatic archival combat portrait of a fearless Chinese 29th Army Dadao Assault Squad captain on a rain-slicked railway bridge at dusk, steel helmet, leather ammo pouches, traditional broadsword hilt with red silk ribbon over shoulder, rain streaks, classic monochrome war photography"
+    },
+    {
+      "id": "qin_dechun",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/qin_dechun.png",
+      "prompt": "1937 historical archival military portrait of Chinese Deputy Commander General Qin Dechun of the 29th Army, high-collar olive-khaki Nationalist general uniform, crisp cap, determined gaze under dark overcast sky, 1930s silver gelatin print aesthetic"
+    },
+    {
+      "id": "lin_biao",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/lin_biao.png",
+      "prompt": "September 1937 vintage monochrome archival field photograph of Eighth Route Army 115th Division commander in misty Shanxi mountain pass at Pingxingguan, blue-grey quilted cloth uniform and peaked cap, binoculars hanging at chest, autumn fog over loess cliffs, historical documentary grain"
+    },
+    {
+      "id": "xie_jinyuan",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/xie_jinyuan.png",
+      "prompt": "October 1937 authentic black and white war correspondent portrait of Chinese Colonel Xie Jinyuan at Sihang Warehouse Shanghai, German-style M35 steel helmet with Nationalist sun insignia, soot-smudged face, khaki officer coat, Suzhou Creek rubble behind, stoic expression, 1937 newsreel photograph"
+    },
+    {
+      "id": "li_zongren",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/li_zongren.png",
+      "prompt": "Spring 1938 historical archival military portrait of General Li Zongren Fifth War Zone commander near Taierzhuang Canal, Nationalist officer trench coat and peaked cap, calm strategic expression, stone archway and spring smoke in background, high contrast 1930s press photo"
+    },
+    {
+      "id": "peng_dehuai",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/peng_dehuai.png",
+      "prompt": "August 1940 archival wartime field photograph of Deputy Commander Peng Dehuai of the Eighth Route Army along the Zhengtai Railway in Shanxi, coarse grey cotton field uniform, cloth cap, weathered resolute face beside a railway telegraph pole at nightfall, authentic 1940 film grain"
+    },
+    {
+      "id": "xue_yue",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/xue_yue.png",
+      "prompt": "1941 vintage documentary military portrait of General Xue Yue Ninth War Zone commander in rain-soaked Changsha trenches, Nationalist peaked cap, damp wool overcoat, muddy sandbag parapet behind, steady tactical gaze, authentic Second Sino-Japanese War press photography"
+    },
+    {
+      "id": "wang_yaowu",
+      "aspect": "1:1",
+      "output": "assets/gflow/portraits/wang_yaowu.png",
+      "prompt": "Summer 1945 triumphant archival war photograph of Chinese 74th Corps General Wang Yaowu in western Hunan hills, khaki Victory field uniform, M1 helmet held at side, bright golden sunlight breaking through clouds after battle, 1945 archival silver gelatin photography"
+    }
+  ],
+  "textures": [
+    {
+      "id": "sihang_brick",
+      "aspect": "1:1",
+      "output": "assets/gflow/textures/sihang_brick.png",
+      "prompt": "Seamless tileable PBR albedo texture of weathered 1937 Shanghai dark red and soot-stained grey masonry brick wall with mortar cracks, bullet chips, and damp moss stains, flat orthographic front view, even overcast lighting, no shadows, game asset texture"
+    },
+    {
+      "id": "wanping_stone",
+      "aspect": "1:1",
+      "output": "assets/gflow/textures/wanping_stone.png",
+      "prompt": "Seamless tileable PBR albedo texture of ancient northern China Ming-dynasty grey limestone fortress blocks with chipped edges, pale mortar seams, and dry loess dust, flat orthographic view, uniform matte lighting, game asset texture"
+    },
+    {
+      "id": "changsha_mud",
+      "aspect": "1:1",
+      "output": "assets/gflow/textures/changsha_mud.png",
+      "prompt": "Seamless tileable PBR ground texture of rain-soaked Hunan clay trench mud mixed with crushed gravel, scattered straw, and boot-print ruts, top-down flat orthographic lighting, no harsh shadows, game environment texture"
+    },
+    {
+      "id": "poster_1937",
+      "aspect": "1:1",
+      "output": "assets/gflow/textures/poster_1937.png",
+      "prompt": "Weathered 1937 Republican China woodblock wartime wall poster on aged rice paper with bold traditional Chinese ink calligraphy reading 抗戰到底 and torn edges, flat front scan, muted sepia red and charcoal ink"
+    }
+  ],
+  "refs_3d": [
+    {
+      "id": "mp18",
+      "aspect": "1:1",
+      "output": "referencias/gflow_3d_refs/mp18.png",
+      "prompt": "Orthographic studio product sheet of a 1937 Chinese-contract Bergmann MP-18 submachine gun, clean side profile with perforated barrel cooling shroud, wooden rifle stock, and side-mounted Trommelmagazin snail drum magazine, isolated on solid neutral #808080 grey background, soft even studio lighting, no text, Image-to-3D reference"
+    },
+    {
+      "id": "tanqueta_tipo94",
+      "aspect": "1:1",
+      "output": "referencias/gflow_3d_refs/tanqueta_tipo94.png",
+      "prompt": "Three-quarter front and side orthogonal reference render of a 1937 Type 94 TK Japanese light tankette, riveted olive-drab steel hull, small offset machine gun turret, bogie suspension tracks, isolated on solid neutral #808080 grey background, crisp diffuse studio lighting, no ground shadows, no text, Image-to-3D reference"
+    },
+    {
+      "id": "canon_tipo92",
+      "aspect": "1:1",
+      "output": "referencias/gflow_3d_refs/canon_tipo92.png",
+      "prompt": "Clean three-quarter orthographic reference sheet of a 1937 Type 92 70mm Japanese battalion howitzer infantry gun, stubby barrel, angled gun shield, split trail legs, wooden-spoked steel-rimmed wheels, isolated on solid neutral #808080 grey background, even studio lighting, no text, Image-to-3D reference"
+    },
+    {
+      "id": "ametralladora_tipo24",
+      "aspect": "1:1",
+      "output": "referencias/gflow_3d_refs/ametralladora_tipo24.png",
+      "prompt": "Clean orthographic studio reference render of a 1937 Chinese Type 24 Maxim heavy water-cooled machine gun mounted on a low brass-and-steel tripod with canvas ammunition belt box, isolated on solid neutral #808080 grey background, even studio lighting, no text, Image-to-3D reference"
+    },
+    {
+      "id": "soldado_sihang_m35",
+      "aspect": "1:1",
+      "output": "referencias/gflow_3d_refs/soldado_sihang_m35.png",
+      "prompt": "Full-body A-pose character model sheet of a 1937 Nationalist Chinese 88th Division defender from Sihang Warehouse wearing German M35 steel helmet, khaki cotton uniform, puttees, leather Mauser ammo pouches, clean silhouette isolated on solid neutral #808080 grey background, even studio lighting, no text, Image-to-3D reference"
+    }
+  ],
+  "videos": [
+    {
+      "id": "intro",
+      "aspect": "16:9",
+      "output": "assets/gflow/videos/intro.mp4",
+      "prompt": "1937 black and white 35mm archival war newsreel footage, mist rising over stone Marco Polo Bridge arches at dawn, silhouettes of Chinese 29th Army sentries beside marble lion statues, distant searchlight beams and artillery flashes in overcast sky, authentic film scratches and vignette, no text overlays"
+    },
+    {
+      "id": "ch4",
+      "aspect": "16:9",
+      "output": "assets/gflow/videos/ch4.mp4",
+      "prompt": "September 1937 sepia monochrome documentary footage looking down from foggy pine ridges into the narrow rocky Pingxingguan mountain pass in Shanxi, wind sweeping autumn mist over cliffside ambush positions, authentic 1930s handheld newsreel camera grain, no text overlays"
+    },
+    {
+      "id": "ch5",
+      "aspect": "16:9",
+      "output": "assets/gflow/videos/ch5.mp4",
+      "prompt": "October 1937 high-contrast black and white newsreel footage across dark Suzhou Creek toward the fortified six-story concrete Sihang Warehouse in Shanghai at night, flickering fires and searchlights illuminating sandbagged windows, authentic wartime 16mm film texture, no text overlays"
+    },
+    {
+      "id": "ch9",
+      "aspect": "16:9",
+      "output": "assets/gflow/videos/ch9.mp4",
+      "prompt": "August 1945 archival Victory newsreel footage, dramatic golden sunlight piercing storm clouds over battered mountain bunkers in Hunan as a crimson-and-blue flag rises above a ruined stone archway, authentic mid-century documentary film grain, no text overlays"
+    }
+  ]
+}

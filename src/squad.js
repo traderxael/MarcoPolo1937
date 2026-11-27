@@ -5,6 +5,23 @@ import { fitModel, makeLiving, mat } from './world.js';
 import { noiseBurst, playChargeBugle, playRadioChirp } from './audio.js';
 import { spawnPooledTracer } from './pools.js';
 
+function addDadaoBackScabbard(parent) {
+  const grp = new THREE.Group();
+  grp.position.set(-0.08, 1.38, -0.22);
+  grp.rotation.set(0.18, 0.08, -0.58);
+  const scabbard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.036), mat(0x3a2a1c, 0.85));
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.04), mat(0x222428, 0.6, 0.4));
+  hilt.position.y = 0.54;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.035, 0.055), mat(0x8a7d62, 0.45, 0.7));
+  guard.position.y = 0.44;
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.014), mat(0xc9261d, 0.75));
+  ribbon.position.set(0.03, 0.42, -0.02);
+  ribbon.rotation.z = -0.35;
+  grp.add(scabbard, hilt, guard, ribbon);
+  parent.add(grp);
+  return grp;
+}
+
 function buildProceduralDefender() {
   const g = new THREE.Group();
   const uni = mat(0x6d7758, 0.92);
@@ -32,6 +49,7 @@ export function applySquadModels() {
     } else {
       wrap.add(buildProceduralDefender());
     }
+    if (!spSpec.fallen) addDadaoBackScabbard(wrap);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 1.1; sp.castShadow = !spSpec.fallen;
     wrap.add(sp);
@@ -43,7 +61,7 @@ export function applySquadModels() {
       wrap.position.y = DECK_TOP + 0.35;
     }
     S.scene.add(wrap);
-    const col = { minX: spSpec.x - 0.7, maxX: spSpec.x + 0.7, minZ: spSpec.z - 0.7, maxZ: spSpec.z + 0.7, topY: Infinity };
+    const col = { minX: spSpec.x - 0.7, maxX: spSpec.x + 0.7, minZ: spSpec.z - 0.7, maxZ: spSpec.z + 0.7, topY: Infinity, isDefender: true };
     S.playerBoxes.push(col);
     S.defenders.push({
       s: wrap,

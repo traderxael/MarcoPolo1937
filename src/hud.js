@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFINGS, WEAPONS } from './config.js';
+import { COMMANDER_PORTRAITS, MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFINGS, WEAPONS } from './config.js';
 import { $, S, addScore } from './state.js';
 import { playMedalSound, playRadioChirp, playStreakSound, playSupply } from './audio.js';
 
@@ -21,10 +21,56 @@ export function showMsg(txt, time = 1.5) {
   showMsg._t = setTimeout(() => { el.style.opacity = '0'; }, time * 1000);
 }
 
+function createProceduralPortraitSvg(spec) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 64 64');
+  svg.setAttribute('width', '54');
+  svg.setAttribute('height', '54');
+  svg.setAttribute('aria-hidden', 'true');
+  const el = (tag, attrs, txt) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    if (txt) n.textContent = txt;
+    svg.appendChild(n);
+  };
+  el('rect', { x: 0, y: 0, width: 64, height: 64, rx: 4, fill: '#181a1f', stroke: '#e8c87a', 'stroke-width': 2 });
+  el('path', { d: 'M12 64 C14 48 22 44 32 44 C42 44 50 48 52 64 Z', fill: spec.accent || '#596b4d' });
+  el('path', { d: 'M24 44 L32 52 L40 44', fill: 'none', stroke: '#e8c87a', 'stroke-width': 1.5 });
+  el('circle', { cx: 32, cy: 30, r: 10.5, fill: '#d1b08a' });
+  el('path', { d: 'M18 22 L46 22 L43 13 L21 13 Z', fill: spec.accent || '#596b4d' });
+  el('rect', { x: 17, y: 21, width: 30, height: 3.5, rx: 1, fill: '#222428' });
+  el('circle', { cx: 32, cy: 17, r: 2.6, fill: '#f2ead6', stroke: '#1d3a7a', 'stroke-width': 1 });
+  el('rect', { x: 4, y: 49, width: 56, height: 12, rx: 2, fill: 'rgba(10,12,16,0.82)' });
+  el('text', { x: 32, y: 58, 'text-anchor': 'middle', fill: '#ffd447', 'font-size': 8.5, 'font-weight': '700' }, spec.badge || '29军');
+  return svg;
+}
+
+export function renderCommanderPortrait(containerId, chapterIdx) {
+  const el = $(containerId);
+  if (!el) return;
+  const spec = COMMANDER_PORTRAITS[Math.min(COMMANDER_PORTRAITS.length - 1, Math.max(0, chapterIdx))] || COMMANDER_PORTRAITS[0];
+  const customUrl = S.manifestLock?.portraits?.[spec.id];
+  if (customUrl) {
+    const img = document.createElement('img');
+    img.src = customUrl;
+    img.alt = spec.name;
+    img.className = 'cmdPortraitImg';
+    img.onerror = () => el.replaceChildren(createProceduralPortraitSvg(spec));
+    el.replaceChildren(img);
+  } else {
+    el.replaceChildren(createProceduralPortraitSvg(spec));
+  }
+}
+
 export function showRadio(sender, text, dur = 5.5) {
   if (!$('radioBox')) return;
   $('radioSender').textContent = sender;
   $('radioTxt').textContent = text;
+  if ($('radioPortrait')) {
+    const chIdx = S.gameMode === 'campaign' ? Math.min(9, Math.max(0, S.wave)) : 0;
+    renderCommanderPortrait('radioPortrait', chIdx);
+  }
   $('radioBox').style.opacity = '1';
   playRadioChirp();
   clearTimeout(showRadio._t);
@@ -73,7 +119,7 @@ export function showDirDamage(fromPos) {
   if (!fromPos || !dd) return;
   const dx = fromPos.x - S.player.pos.x, dz = fromPos.z - S.player.pos.z;
   const fx = -Math.sin(S.yaw), fz = -Math.cos(S.yaw);
-  const rx = Math.cos(S.yaw),  rz = -Math.sin(S.yaw);
+  const rx = Math.cos(S.yaw), rz = -Math.sin(S.yaw);
   const deg = Math.atan2(dx * rx + dz * rz, dx * fx + dz * fz) * 180 / Math.PI;
   dd.style.transform = `rotate(${deg.toFixed(1)}deg)`;
   dd.style.opacity = '1';
@@ -276,9 +322,9 @@ export function updateHUD() {
   if ($('grenadeCount')) $('grenadeCount').textContent = S.grenades;
   if ($('molotovCount')) $('molotovCount').textContent = S.molotovs;
   if ($('bandageCount')) $('bandageCount').textContent = S.bandages;
-  if ($('mortarCount'))  $('mortarCount').textContent  = S.mortarStrikes;
-  if ($('scoreVal'))     $('scoreVal').textContent     = S.stats.score;
-  if ($('squadHud'))     $('squadHud').textContent     = `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`;
+  if ($('mortarCount')) $('mortarCount').textContent = S.mortarStrikes;
+  if ($('scoreVal')) $('scoreVal').textContent = S.stats.score;
+  if ($('squadHud')) $('squadHud').textContent = `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`;
   const remaining = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
   if ($('enemyCount')) $('enemyCount').textContent = remaining;
 }
@@ -388,16 +434,42 @@ export function renderAllMedals() {
   ['introMedals', 'gameoverMedals', 'outroMedals', 'shopMedals'].forEach(renderMedals);
 }
 
+export function syncCampaignProgressUI() {
+  const doneSet = new Set(Array.isArray(S.records.completedChapters) ? S.records.completedChapters : []);
+  const pills = $('chapterPills');
+  if (pills) {
+    pills.querySelectorAll('button[data-ch]').forEach(btn => {
+      const idx = parseInt(btn.dataset.ch, 10);
+      const base = btn.dataset.baseLabel || btn.textContent.replace(/^✓\s*/, '');
+      btn.dataset.baseLabel = base;
+      const isDone = doneSet.has(idx);
+      btn.classList.toggle('completed', isDone);
+      btn.textContent = (isDone ? '✓ ' : '') + base;
+    });
+  }
+  const contBtn = $('continueCampaignBtn');
+  if (contBtn) {
+    const lastCh = Math.max(0, Math.min(9, S.records.lastChapter || 0));
+    if (lastCh > 0) {
+      contBtn.classList.remove('hidden');
+      contBtn.textContent = `CONTINUAR CAMPAÑA (CAP. ${lastCh + 1})`;
+    } else {
+      contBtn.classList.add('hidden');
+    }
+  }
+}
+
 export function updateRecordBanner() {
   const el = $('recordBanner');
   if (el) el.textContent = `RÉCORDS LOCALES — Campaña: ${S.records.bestCampaign} pts · Supervivencia: ${S.records.bestSurvival} pts (Oleada ${S.records.bestWave})`;
+  syncCampaignProgressUI();
 }
 
 export function getRank(sc) {
   if (sc >= 4500) return 'S · 抗日英雄';
   if (sc >= 2800) return 'A · 精锐老兵';
   if (sc >= 1600) return 'B · 顽强守军';
-  if (sc >= 700)  return 'C · 新兵战士';
+  if (sc >= 700) return 'C · 新兵战士';
   return 'D · 阵地初阵';
 }
 
@@ -438,7 +510,7 @@ export function renderChinaCampaignMap(canvas, chapterIdx = 4, animT = 0) {
   for (let gx = 40; gx < W; gx += 64) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
   for (let gy = 40; gy < H; gy += 64) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
 
-  // China landmass silhouette (stylized eastern & central theaters)
+  // China landmass silhouette (eastern & central theaters)
   ctx.fillStyle = '#2b2419';
   ctx.strokeStyle = '#78684b';
   ctx.lineWidth = 2;
@@ -462,17 +534,30 @@ export function renderChinaCampaignMap(canvas, chapterIdx = 4, animT = 0) {
   ctx.beginPath(); ctx.moveTo(W * 0.22, H * 0.34); ctx.quadraticCurveTo(W * 0.48, H * 0.26, W * 0.69, H * 0.38); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(W * 0.20, H * 0.60); ctx.quadraticCurveTo(W * 0.52, H * 0.64, W * 0.78, H * 0.54); ctx.stroke();
 
+  // Jagged Great Wall line along the northern front
+  ctx.strokeStyle = 'rgba(205,176,120,0.48)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let gx = 0.34; gx <= 0.72; gx += 0.03) {
+    const gy = 0.18 + ((Math.round(gx * 100) % 2 === 0) ? -0.014 : 0.012);
+    if (gx === 0.34) ctx.moveTo(W * gx, H * gy);
+    else ctx.lineTo(W * gx, H * gy);
+  }
+  ctx.stroke();
+
   const nodes = [
-    { x: W * 0.62, y: H * 0.22, label: 'BEIPING · LUGOUQIAO (1937)', ch: 0 },
-    { x: W * 0.77, y: H * 0.54, label: 'SHANGHÁI · SIHANG (OCT 1937)', ch: 4 },
-    { x: W * 0.64, y: H * 0.42, label: 'TAI\'ERZHUANG (ABR 1938)', ch: 5 },
-    { x: W * 0.54, y: H * 0.67, label: 'CHANGSHA (1941–1942)', ch: 6 },
-    { x: W * 0.41, y: H * 0.70, label: 'HUNAN · VICTORIA (1945)', ch: 7 }
+    { x: W * 0.63, y: H * 0.21, label: 'LUGOUQIAO (JUL 37)', dx: -44, dy: -12 },
+    { x: W * 0.49, y: H * 0.27, label: 'PINGXINGGUAN (SEP 37)', dx: -115, dy: -10 },
+    { x: W * 0.78, y: H * 0.54, label: 'SHANGHÁI · SIHANG (OCT 37)', dx: -125, dy: 18 },
+    { x: W * 0.66, y: H * 0.43, label: 'TAI\'ERZHUANG (1938)', dx: -30, dy: -12 },
+    { x: W * 0.50, y: H * 0.37, label: 'ZHENGTAI · 100 REG. (1940)', dx: -128, dy: 16 },
+    { x: W * 0.56, y: H * 0.68, label: 'CHANGSHA (1941–42)', dx: -25, dy: 20 },
+    { x: W * 0.40, y: H * 0.72, label: 'HUNAN · VICTORIA (1945)', dx: -95, dy: -14 }
   ];
 
   // Frontline campaign arc
-  const activeNodeIdx = chapterIdx <= 3 ? 0 : (chapterIdx - 3);
-  ctx.strokeStyle = chapterIdx === 7 ? '#ffd447' : 'rgba(232,120,68,0.65)';
+  const activeNodeIdx = chapterIdx <= 3 ? 0 : Math.min(nodes.length - 1, chapterIdx - 3);
+  ctx.strokeStyle = chapterIdx >= 9 ? '#ffd447' : 'rgba(232,120,68,0.65)';
   ctx.lineWidth = 2.5;
   ctx.setLineDash([7, 5]);
   ctx.beginPath();
@@ -480,12 +565,12 @@ export function renderChinaCampaignMap(canvas, chapterIdx = 4, animT = 0) {
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Animated liberation / advance arrow
+  // Animated advance arrow
   const osc = Math.sin(animT * 2.5) * 0.5 + 0.5;
   if (activeNodeIdx > 0 && nodes[activeNodeIdx]) {
     const prev = nodes[activeNodeIdx - 1], cur = nodes[activeNodeIdx];
     const ax = prev.x + (cur.x - prev.x) * osc, ay = prev.y + (cur.y - prev.y) * osc;
-    ctx.fillStyle = chapterIdx === 7 ? '#ffd447' : '#ff5638';
+    ctx.fillStyle = chapterIdx >= 9 ? '#ffd447' : '#ff5638';
     ctx.beginPath(); ctx.arc(ax, ay, 5, 0, Math.PI * 2); ctx.fill();
   }
 
@@ -499,12 +584,12 @@ export function renderChinaCampaignMap(canvas, chapterIdx = 4, animT = 0) {
       ctx.beginPath(); ctx.arc(n.x, n.y, 12 + Math.sin(animT * 5) * 3, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.fillStyle = active ? '#ffd447' : (done ? '#b8f2cd' : '#cfc9bb');
-    ctx.font = active ? 'bold 12px sans-serif' : '11px sans-serif';
-    ctx.fillText((done ? '✓ ' : '') + n.label, n.x - 56, n.y - 12);
+    ctx.font = active ? 'bold 11.5px sans-serif' : '10.5px sans-serif';
+    ctx.fillText((done ? '✓ ' : '') + n.label, n.x + n.dx, n.y + n.dy);
   });
 
   ctx.fillStyle = '#e8c87a'; ctx.font = 'bold 13px sans-serif';
-  ctx.fillText('FRENTE DE RESISTENCIA CHINA · 1937–1945', 18, 24);
+  ctx.fillText('TEATROS DE LA GUERRA DE RESISTENCIA CHINA · 1937–1945', 18, 24);
 }
 
 // Animated 1937 tactical battlefield map
@@ -592,9 +677,13 @@ export function showTacticalBriefing(chapterIdx, onDone) {
   const ov = $('tacticalMapOverlay');
   if (!ov) { if (onDone) onDone(); return; }
   const info = TACTICAL_BRIEFINGS[Math.min(TACTICAL_BRIEFINGS.length - 1, Math.max(0, chapterIdx))];
+  const cmd = COMMANDER_PORTRAITS[Math.min(COMMANDER_PORTRAITS.length - 1, Math.max(0, chapterIdx))];
   if ($('tacOpCode')) $('tacOpCode').textContent = info.opCode || 'OPERACIÓN LUGOUQIAO';
   if ($('tacTitle')) $('tacTitle').textContent = info.title;
   if ($('tacMeta')) $('tacMeta').textContent = `${info.date || ''} · ${info.location || ''} · ${info.unit || ''}`;
+  if ($('tacCmdName') && cmd) $('tacCmdName').textContent = cmd.name;
+  if ($('tacCmdUnit') && cmd) $('tacCmdUnit').textContent = cmd.unit;
+  renderCommanderPortrait('tacPortrait', chapterIdx);
   if ($('tacObjectives')) {
     const items = (info.objectives || []).map(txt => {
       const li = document.createElement('li');
@@ -635,6 +724,7 @@ export function closeTacticalBriefing() {
   if ($('tacticalMapOverlay')) $('tacticalMapOverlay').classList.add('hidden');
   updateLockHint();
   if (done) done();
+  else if (S.alive && S.hooks.lockPointer && !isTouchActive()) S.hooks.lockPointer();
 }
 
 export function toggleSquadWheel(forceState = null) {
@@ -735,7 +825,7 @@ export function syncTouchControlsVisibility() {
 export function initTouchControls() {
   const stickZone = $('touchStickZone');
   const stickKnob = $('touchStickKnob');
-  const lookZone  = $('touchLookZone');
+  const lookZone = $('touchLookZone');
   if (!stickZone || !lookZone) return;
 
   let stickId = null, lookId = null, lastLx = 0, lastLy = 0;
@@ -784,16 +874,16 @@ export function initTouchControls() {
     fireBtn.addEventListener('pointercancel', () => { S.touchFiring = false; });
   }
   const tap = (id, fn) => { if ($(id)) $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); }); };
-  tap('tAdsBtn',    () => { if (!S.mgMounted) S.aiming = !S.aiming; });
-  tap('tJumpBtn',   () => { if (S.hooks.triggerJump) S.hooks.triggerJump(); });
+  tap('tAdsBtn', () => { if (!S.mgMounted) S.aiming = !S.aiming; });
+  tap('tJumpBtn', () => { if (S.hooks.triggerJump) S.hooks.triggerJump(); });
   tap('tReloadBtn', () => { if (S.hooks.startReload) S.hooks.startReload(); });
-  tap('tGrenBtn',   () => { if (S.hooks.throwGrenade) S.hooks.throwGrenade(); });
-  tap('tMolBtn',    () => { if (S.hooks.throwMolotov) S.hooks.throwMolotov(); });
-  tap('tHealBtn',   () => { if (S.hooks.useBandage) S.hooks.useBandage(); });
-  tap('tCamBtn',    () => { if (S.hooks.toggleCameraMode) S.hooks.toggleCameraMode(); });
-  tap('tSquadBtn',  () => { toggleSquadWheel(); });
-  tap('tInvBtn',    () => { if (S.hooks.toggleInventory) S.hooks.toggleInventory(); });
-  tap('tUseBtn',    () => {
+  tap('tGrenBtn', () => { if (S.hooks.throwGrenade) S.hooks.throwGrenade(); });
+  tap('tMolBtn', () => { if (S.hooks.throwMolotov) S.hooks.throwMolotov(); });
+  tap('tHealBtn', () => { if (S.hooks.useBandage) S.hooks.useBandage(); });
+  tap('tCamBtn', () => { if (S.hooks.toggleCameraMode) S.hooks.toggleCameraMode(); });
+  tap('tSquadBtn', () => { toggleSquadWheel(); });
+  tap('tInvBtn', () => { if (S.hooks.toggleInventory) S.hooks.toggleInventory(); });
+  tap('tUseBtn', () => {
     if (S.hooks.tryStoryInteract && S.hooks.tryStoryInteract()) return;
     if (S.mgMounted || Math.hypot(S.player.pos.x - S.mgPos.x, S.player.pos.z - S.mgPos.z) < 3.2) {
       if (S.hooks.toggleMountMG) S.hooks.toggleMountMG();

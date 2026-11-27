@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHAPTER_ATMOSPHERE, DECK_TOP, WANPING_TOP } from './config.js';
 import { S } from './state.js';
-import { createPBRTextures } from './textures.js';
+import { createPBRTextures, makeBannerMaterial, makeROCFlagMaterial } from './textures.js';
 import { createPostFX } from './postfx.js';
 import { initPools, spawnFireParticle, spawnPooledImpact } from './pools.js';
 
@@ -184,17 +184,17 @@ function makeTheaterCtx(id) {
   };
 }
 
-function addSandbagClusterTo(ctx, x, z, rotY = 0) {
-  const cluster = { x, z, hp: 120, maxHp: 120, stage: 0, broken: false, meshes: [], colBox: null };
+function addSandbagClusterTo(ctx, x, z, rotY = 0, baseY = DECK_TOP) {
+  const cluster = { x, z, baseY, hp: 120, maxHp: 120, stage: 0, broken: false, meshes: [], colBox: null };
   const sMat = S.pbr.sandMat;
   const g = new THREE.Group();
-  g.position.set(x, DECK_TOP, z);
+  g.position.set(x, baseY, z);
   g.rotation.y = rotY;
 
   const offsets = [
     [0, 0.20, -0.28, 1.35, 0.52, 0.82],
-    [0, 0.20,  0.28, 1.35, 0.52, 0.82],
-    [0, 0.68,  0.00, 1.28, 0.54, 0.85]
+    [0, 0.20, 0.28, 1.35, 0.52, 0.82],
+    [0, 0.68, 0.00, 1.28, 0.54, 0.85]
   ];
   for (let i = 0; i < offsets.length; i++) {
     const [ox, oy, oz, sx, sy, sz] = offsets[i];
@@ -210,7 +210,7 @@ function addSandbagClusterTo(ctx, x, z, rotY = 0) {
   }
   ctx.root.add(g);
 
-  const colBox = { minX: x - 0.82, maxX: x + 0.82, minZ: z - 0.78, maxZ: z + 0.78, topY: DECK_TOP + 0.92, cluster };
+  const colBox = { minX: x - 0.82, maxX: x + 0.82, minZ: z - 0.78, maxZ: z + 0.78, topY: baseY + 0.92, cluster };
   cluster.colBox = colBox;
   ctx.playerBoxes.push(colBox);
   ctx.sandbagClusters.push(cluster);
@@ -218,19 +218,20 @@ function addSandbagClusterTo(ctx, x, z, rotY = 0) {
 
 export function damageSandbagCluster(cluster, dmg, hitPos) {
   if (!cluster || cluster.broken) return;
+  const by = cluster.baseY !== undefined ? cluster.baseY : DECK_TOP;
   cluster.hp -= dmg;
-  spawnPooledImpact(hitPos || new THREE.Vector3(cluster.x, DECK_TOP + 0.5, cluster.z), 0xc4b28a, 4);
+  spawnPooledImpact(hitPos || new THREE.Vector3(cluster.x, by + 0.5, cluster.z), 0xc4b28a, 4);
   if (cluster.hp <= 60 && cluster.stage === 0) {
     cluster.stage = 1;
     cluster.meshes[2].visible = false;
-    cluster.colBox.topY = DECK_TOP + 0.48;
+    cluster.colBox.topY = by + 0.48;
   }
   if (cluster.hp <= 0) {
     cluster.broken = true;
     for (const m of cluster.meshes) m.visible = false;
-    cluster.colBox.topY = DECK_TOP;
+    cluster.colBox.topY = by;
     cluster.colBox.broken = true;
-    spawnPooledImpact(new THREE.Vector3(cluster.x, DECK_TOP + 0.4, cluster.z), 0xa89268, 8);
+    spawnPooledImpact(new THREE.Vector3(cluster.x, by + 0.4, cluster.z), 0xa89268, 8);
   }
 }
 
@@ -264,9 +265,72 @@ function addExplosiveBarrelTo(ctx, x, z) {
   ctx.explosiveBarrels.push(b);
 }
 
+function addCzechHedgehog(ctx, x, z, scale = 1.0, rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, DECK_TOP, z);
+  g.rotation.y = rotY;
+  const iron = mat(0x3a3e44, 0.55, 0.72);
+  const beamGeo = new THREE.BoxGeometry(0.14 * scale, 1.65 * scale, 0.14 * scale);
+  const rots = [
+    [0.58, 0.25, 0.48],
+    [-0.58, 0.65, -0.45],
+    [0.38, -0.7, -0.62]
+  ];
+  for (const [rx, ry, rz] of rots) {
+    const beam = new THREE.Mesh(beamGeo, iron);
+    beam.position.y = 0.62 * scale;
+    beam.rotation.set(rx, ry, rz);
+    beam.castShadow = true;
+    beam.receiveShadow = true;
+    g.add(beam);
+  }
+  ctx.root.add(g);
+  ctx.playerBoxes.push({
+    minX: x - 0.68 * scale, maxX: x + 0.68 * scale,
+    minZ: z - 0.68 * scale, maxZ: z + 0.68 * scale,
+    topY: DECK_TOP + 1.15 * scale
+  });
+}
+
+function addBarbedWireCoil(ctx, x, z, len = 3.6, rotY = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, DECK_TOP, z);
+  g.rotation.y = rotY;
+  const postMat = mat(0x4b3826, 0.92);
+  const wireMat = mat(0x52575e, 0.45, 0.75);
+  const coilGeo = new THREE.TorusGeometry(0.42, 0.025, 5, 12);
+  for (let ox = -len * 0.45; ox <= len * 0.45; ox += 0.65) {
+    const coil = new THREE.Mesh(coilGeo, wireMat);
+    coil.position.set(ox, 0.44, 0);
+    coil.rotation.y = 0.35;
+    g.add(coil);
+  }
+  for (const ox of [-len * 0.46, 0, len * 0.46]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.95, 5), postMat);
+    post.position.set(ox, 0.47, 0);
+    g.add(post);
+  }
+  ctx.root.add(g);
+  const hw = Math.abs(Math.cos(rotY)) * len * 0.5 + 0.45;
+  const hd = Math.abs(Math.sin(rotY)) * len * 0.5 + 0.45;
+  ctx.playerBoxes.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, topY: DECK_TOP + 0.92 });
+}
+
+function addCoverWall(ctx, x, z, w, h, d, colorOrMat) {
+  const m = box(w, h, d, colorOrMat, x, DECK_TOP + h * 0.5, z, ctx.root, { cast: true, receive: true });
+  ctx.worldColliders.push(m);
+  ctx.playerBoxes.push({
+    minX: x - w * 0.5, maxX: x + w * 0.5,
+    minZ: z - d * 0.5, maxZ: z + d * 0.5,
+    topY: DECK_TOP + h + 0.04
+  });
+  return m;
+}
+
 function addSupplyAndMG(ctx, supX, supZ, mgX, mgZ) {
   ctx.supplyPos = { x: supX, z: supZ };
   ctx.supplyCrate = box(1.3, 0.85, 0.85, 0x4b4130, supX, DECK_TOP + 0.42, supZ, ctx.root, { cast: true, receive: true });
+  box(1.34, 0.12, 0.89, 0x7a653c, supX, DECK_TOP + 0.82, supZ, ctx.root);
   ctx.worldColliders.push(ctx.supplyCrate);
   ctx.playerBoxes.push({ minX: supX - 0.9, maxX: supX + 0.9, minZ: supZ - 0.7, maxZ: supZ + 0.7, topY: DECK_TOP + 0.88 });
 
@@ -301,13 +365,31 @@ function addSupplyAndMG(ctx, supX, supZ, mgX, mgZ) {
   ctx.playerBoxes.push({ minX: mgX - 0.8, maxX: mgX + 0.6, minZ: mgZ - 0.6, maxZ: mgZ + 0.6, topY: DECK_TOP + 1.25 });
 }
 
+function makeWavingFlagMesh(flagMat) {
+  const geo = new THREE.PlaneGeometry(2.3, 1.4, 16, 8);
+  const matClone = flagMat.clone();
+  matClone.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = S.waterTime;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float edge = clamp((position.x + 1.15) / 2.3, 0.0, 1.0);
+      transformed.z += sin(uTime * 4.5 - position.x * 3.1 + position.y * 1.4) * 0.22 * edge;
+      transformed.y += cos(uTime * 3.2 - position.x * 2.2) * 0.05 * edge;
+    `);
+  };
+  matClone.customProgramCacheKey = () => 'roc-flag-wave-v1';
+  const m = new THREE.Mesh(geo, matClone);
+  m.rotation.y = -Math.PI / 2;
+  return m;
+}
+
 export function resetWorldProps() {
   for (const c of S.sandbagClusters) {
+    const by = c.baseY !== undefined ? c.baseY : DECK_TOP;
     c.hp = c.maxHp;
     c.stage = 0;
     c.broken = false;
     c.colBox.broken = false;
-    c.colBox.topY = DECK_TOP + 0.92;
+    c.colBox.topY = by + 0.92;
     for (const m of c.meshes) m.visible = true;
   }
   for (const b of S.explosiveBarrels) {
@@ -369,7 +451,7 @@ export function setChapterAtmosphere(ch) {
     S.skyDome.material.uniforms.uHorizon.value.setHex(pal.skyHor);
     S.skyDome.material.uniforms.uGlow.value.setHex(pal.glow);
   }
-  if (S.pbr) S.pbr.setRainWetness(Boolean(pal.wet || ch === 2 || ch === 6));
+  if (S.pbr) S.pbr.setRainWetness(Boolean(pal.wet || ch === 2 || ch === 8));
 }
 
 function buildBridgeTheater() {
@@ -410,12 +492,14 @@ function buildBridgeTheater() {
   box(124, 1.2, 10, cobble, 0, 6, 0, ctx.root, { cast: true, receive: true });
   ctx.floorZones.push({ minX: -62, maxX: 62, minZ: -5.0, maxZ: 5.0, y: DECK_TOP });
 
+  // Stone parapets: split north parapet at x = 44..54 to allow walking onto the Railway Bridge causeway
   ctx.worldColliders.push(
     box(106, 1.1, 0.75, wallMat, -9, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
-    box(8,   1.1, 0.75, wallMat, 58, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
-    box(124, 1.1, 0.75, wallMat,  0, 7.15,  4.72, ctx.root, { cast: true, receive: true })
+    box(8, 1.1, 0.75, wallMat, 58, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
+    box(124, 1.1, 0.75, wallMat, 0, 7.15, 4.72, ctx.root, { cast: true, receive: true })
   );
 
+  // Piers + cutwaters
   for (let x = -55; x <= 55; x += 11) {
     box(2.7, 8, 9.4, 0x605a51, x, 2, 0, ctx.root, { cast: true, receive: true });
     for (const z of [-5.3, 5.3]) {
@@ -425,12 +509,14 @@ function buildBridgeTheater() {
       ctx.root.add(c);
     }
   }
+  // Arches under spans
   for (let x = -49.5; x <= 49.5; x += 11) {
     const a = new THREE.Mesh(new THREE.TorusGeometry(4.95, 0.6, 6, 20, Math.PI), mat(0x6b655a, 1));
     a.rotation.z = Math.PI; a.position.set(x, 5.5, 0); a.scale.z = 0.92;
     ctx.root.add(a);
   }
 
+  // Famous stone lions
   for (let x = -56; x <= 56; x += 8) {
     for (const z of [-4.72, 4.72]) {
       if (z < 0 && x > 43 && x < 55) continue;
@@ -441,7 +527,7 @@ function buildBridgeTheater() {
     }
   }
 
-  // Parallel Railway Bridge
+  // Parallel Railway Bridge north of Lugouqiao (z = -15.5..-10.6)
   box(118, 0.85, 5.0, 0x3b3835, 1, DECK_TOP - 0.425, -13.1, ctx.root, { cast: true, receive: true });
   for (let x = -54; x <= 58; x += 2.4) {
     box(0.45, 0.14, 4.2, 0x4b3828, x, DECK_TOP + 0.06, -13.1, ctx.root);
@@ -457,6 +543,7 @@ function buildBridgeTheater() {
   }
   ctx.floorZones.push({ minX: -58, maxX: 60, minZ: -15.6, maxZ: -10.6, y: DECK_TOP });
 
+  // Eastern causeway linking Lugouqiao (z = -4.2) and Railway Bridge (z = -11.5) at x = 44.5..54.5
   box(10.5, 1.2, 7.6, wallMat, 49.5, 6.0, -7.8, ctx.root, { cast: true, receive: true });
   ctx.floorZones.push({ minX: 44.2, maxX: 54.8, minZ: -11.6, maxZ: -4.2, y: DECK_TOP });
 
@@ -470,8 +557,8 @@ function buildBridgeTheater() {
       lamp.position.set(x, 8.4, z);
       ctx.root.add(lamp);
       let pl = null;
-      if (lightCount < 6 && (x === -48 || x === 0 || x === 48)) {
-        pl = new THREE.PointLight(0xffa95c, 18, 24, 2);
+      if (lightCount < 3 && (x === -48 || x === 0 || x === 48) && z < 0) {
+        pl = new THREE.PointLight(0xffa95c, 18, 26, 2);
         pl.position.set(x, 8.2, z);
         ctx.root.add(pl);
         lightCount++;
@@ -483,45 +570,82 @@ function buildBridgeTheater() {
     }
   }
 
+  // Warm light from Chinese defensive line
   const fill = new THREE.PointLight(0xffc98a, 42, 60, 2);
   fill.position.set(32, 13, 0);
   ctx.root.add(fill);
 
+  // Destructible sandbag clusters
   addSandbagClusterTo(ctx, 19.5, -2.7, 0.08);
-  addSandbagClusterTo(ctx, 27.0,  2.1, -0.06);
+  addSandbagClusterTo(ctx, 27.0, 2.1, -0.06);
   addSandbagClusterTo(ctx, 34.5, -2.5, 0.04);
-  addSandbagClusterTo(ctx, 12.5,  1.8, -0.10);
+  addSandbagClusterTo(ctx, 12.5, 1.8, -0.10);
   addSandbagClusterTo(ctx, 28.0, -13.1, 0.05);
   addSandbagClusterTo(ctx, 18.0, -13.1, -0.05);
+  // Extra battlement cover on Wanping upper wall
+  addSandbagClusterTo(ctx, 70.6, -4.8, 0.02, WANPING_TOP);
+  addSandbagClusterTo(ctx, 70.6, 6.8, -0.02, WANPING_TOP);
 
-  addExplosiveBarrelTo(ctx, -24,  2.1);
-  addExplosiveBarrelTo(ctx,  -8, -2.1);
-  addExplosiveBarrelTo(ctx,   6,  1.9);
+  // Czech hedgehogs along Lugouqiao flanks
+  addCzechHedgehog(ctx, 14.0, -3.2, 0.95, 0.4);
+  addCzechHedgehog(ctx, -14.0, 3.2, 0.95, -0.3);
+
+  // Explosive ammunition barrels
+  addExplosiveBarrelTo(ctx, -24, 2.1);
+  addExplosiveBarrelTo(ctx, -8, -2.1);
+  addExplosiveBarrelTo(ctx, 6, 1.9);
   addExplosiveBarrelTo(ctx, -16, -12.8);
 
+  // Supply crate & fixed Type 24 Maxim trench machine gun emplacement
   addSupplyAndMG(ctx, 32, 3.2, 24.5, -2.0);
-
   // Wanping Gatehouse & Ramp
   const W = 74;
   box(19, 1.2, 32, wallMat, 66.5, 6.0, 0, ctx.root, { cast: true, receive: true });
   ctx.floorZones.push({ minX: 57, maxX: 76, minZ: -16.0, maxZ: 16.0, y: DECK_TOP });
 
+  // Main fortress walls & gatehouse colliders
   ctx.worldColliders.push(
     box(5.5, 11, 26, wallMat, W, 5.5, -18, ctx.root, { cast: true, receive: true }),
-    box(5.5, 11, 26, wallMat, W, 5.5,  18, ctx.root, { cast: true, receive: true }),
-    box(5.5, 7,  3,  wallMat, W, 3.5, -6.4, ctx.root, { cast: true }),
-    box(5.5, 7,  3,  wallMat, W, 3.5,  6.4, ctx.root, { cast: true }),
-    box(5.5, 4,  12, wallMat, W, 9.0,  0,   ctx.root, { cast: true })
+    box(5.5, 11, 26, wallMat, W, 5.5, 18, ctx.root, { cast: true, receive: true }),
+    box(5.5, 7, 3, wallMat, W, 3.5, -6.4, ctx.root, { cast: true }),
+    box(5.5, 7, 3, wallMat, W, 3.5, 6.4, ctx.root, { cast: true }),
+    box(5.5, 4, 12, wallMat, W, 9.0, 0, ctx.root, { cast: true })
   );
 
+  // Historical Wanping slogan plaque above gate
+  const wpBannerMat = makeBannerMaterial('還我河山 · 寸土不讓', '29.º EJÉRCITO · WANPING', '#5b1f18', '#f5dca4');
+  const wpBanner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.75, 5.4), wpBannerMat);
+  wpBanner.position.set(71.15, 9.3, 0);
+  ctx.root.add(wpBanner);
+
+  // Imperial Stele Pavilion "盧溝曉月" at north plaza
+  const stX = 63.2, stZ = -10.8;
+  box(3.0, 0.35, 3.0, wallMat, stX, DECK_TOP + 0.17, stZ, ctx.root, { cast: true, receive: true });
+  for (const [px, pz] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.6, 8), mat(0x7a231c, 0.8));
+    col.position.set(stX + px, DECK_TOP + 2.0, stZ + pz);
+    ctx.root.add(col);
+  }
+  const pavRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.5, 4), mat(0x2d3940, 0.85));
+  pavRoof.rotation.y = Math.PI / 4;
+  pavRoof.position.set(stX, DECK_TOP + 4.45, stZ);
+  ctx.root.add(pavRoof);
+  const steleMat = makeBannerMaterial('盧溝曉月', 'ESTELA IMPERIAL · 1751', '#38342d', '#e8c87a');
+  const stele = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.2, 1.1), steleMat);
+  stele.position.set(stX, DECK_TOP + 1.45, stZ);
+  ctx.root.add(stele);
+  ctx.playerBoxes.push({ minX: stX - 1.55, maxX: stX + 1.55, minZ: stZ - 1.55, maxZ: stZ + 1.55, topY: DECK_TOP + 4.8 });
+
+  // Battlement upper walkway (y = WANPING_TOP = 11.4) + crenellation cover
   box(7.2, 0.6, 32, wallMat, 72.5, WANPING_TOP - 0.3, 0, ctx.root, { cast: true, receive: true });
   ctx.floorZones.push({ minX: 68.8, maxX: 76.2, minZ: -15.5, maxZ: 15.5, y: WANPING_TOP });
   for (let z = -15; z <= 15; z += 2.6) {
-    if (z > 1.8 && z < 4.7) continue;
+    if (z > 1.8 && z < 4.7) continue; // Keep ramp entrance clear
     const merlon = box(0.9, 1.25, 1.35, wallMat, 69.2, WANPING_TOP + 0.62, z, ctx.root, { cast: true, receive: true });
     ctx.worldColliders.push(merlon);
   }
 
+  // Walkable sloped stone stairs/ramp leading up from courtyard (x=57, y=6.6, z=3.2) to battlements (x=69, y=11.4, z=3.2)
   const steps = 12;
   for (let i = 0; i < steps; i++) {
     const sx = 57 + i * 1.0;
@@ -530,6 +654,7 @@ function buildBridgeTheater() {
     ctx.floorZones.push({ minX: sx - 0.05, maxX: sx + 1.05, minZ: 2.0, maxZ: 4.6, y: sy });
   }
 
+  // Gate towers & silhouette buildings
   for (const z of [-30, 30]) {
     box(6.5, 9, 6.5, wallMat, W, 4.5, z, ctx.root, { cast: true });
     const r = new THREE.Mesh(new THREE.ConeGeometry(5.2, 3.2, 4), mat(0x2d3940, 0.9));
@@ -539,6 +664,7 @@ function buildBridgeTheater() {
     const w = 5 + Math.random() * 5, h = 4 + Math.random() * 5;
     box(w, h, w, 0x474135, 88 + Math.random() * 34, h / 2, -28 + Math.random() * 56, ctx.root);
   }
+  // Red lanterns + fire beacons on Wanping walls
   for (const z of [-4.5, 4.5]) {
     const l = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.28, 0.16) }));
     l.position.set(W - 3.2, 8.2, z);
@@ -555,37 +681,21 @@ function buildBridgeTheater() {
   return ctx;
 }
 
-function addCoverWall(ctx, x, z, w, h, d, color) {
-  const m = box(w, h, d, color, x, DECK_TOP + h * 0.5, z, ctx.root, { cast: true, receive: true });
-  ctx.worldColliders.push(m);
-  ctx.playerBoxes.push({
-    minX: x - w * 0.5, maxX: x + w * 0.5,
-    minZ: z - d * 0.5, maxZ: z + d * 0.5,
-    topY: DECK_TOP + h + 0.04
-  });
-  return m;
-}
-
 function buildStoryArenaBase(id, floorColorOrMat, borderColor, supPos, mgPos) {
   const ctx = makeTheaterCtx(id);
-  // Surrounding ground plane
   box(260, 4, 200, borderColor, 0, 2.0, 0, ctx.root, { receive: true });
-  // Main playable boulevard / arena (x: -60..60, z: -14..14)
   box(126, 1.2, 29, floorColorOrMat, 0, 6.0, 0, ctx.root, { cast: true, receive: true });
   ctx.floorZones.push({ minX: -62, maxX: 62, minZ: -14.5, maxZ: 14.5, y: DECK_TOP });
 
-  // Boundary low retaining parapets
   ctx.worldColliders.push(
     box(126, 1.3, 1.0, borderColor, 0, DECK_TOP + 0.65, -14.1, ctx.root, { cast: true, receive: true }),
-    box(126, 1.3, 1.0, borderColor, 0, DECK_TOP + 0.65,  14.1, ctx.root, { cast: true, receive: true })
+    box(126, 1.3, 1.0, borderColor, 0, DECK_TOP + 0.65, 14.1, ctx.root, { cast: true, receive: true })
   );
 
-  // Warm key fill near Chinese line
   const fill = new THREE.PointLight(0xffcf94, 34, 65, 2);
   fill.position.set(38, 15, 0);
   ctx.root.add(fill);
 
-  // Standard 6 cover sandbags + 4 barrels + supply + MG
   for (const [sx, sz, rot] of [[22, -4.5, 0.06], [28, 4.5, -0.05], [6, -5.5, 0.04], [4, 5.5, -0.04], [-10, -4.5, 0.08], [-12, 4.2, -0.07]]) {
     addSandbagClusterTo(ctx, sx, sz, rot);
   }
@@ -597,38 +707,150 @@ function buildStoryArenaBase(id, floorColorOrMat, borderColor, supPos, mgPos) {
   return ctx;
 }
 
+function buildPingxingguanTheater() {
+  const ctx = buildStoryArenaBase('pingxingguan', S.pbr.mudTimberMat, 0x5c4c36, [44, 6.2], [35, -4.2]);
+  const loess = mat(0x7c6748, 0.96);
+  const darkRock = mat(0x524532, 0.98);
+  const brick = S.pbr.brickMat;
+
+  // Stepped Shanxi loess gorge walls flanking both sides
+  for (let x = -56; x <= 56; x += 14) {
+    for (const zSign of [-1, 1]) {
+      const h1 = 6 + ((Math.abs(x) * 3) % 5);
+      const h2 = h1 + 5 + (Math.abs(x) % 4);
+      box(15, h1, 8, loess, x, DECK_TOP + h1 * 0.5 - 1, zSign * 18.5, ctx.root, { cast: true, receive: true });
+      box(14, h2, 9, darkRock, x + 1, DECK_TOP + h2 * 0.5 - 1, zSign * 24.5, ctx.root, { cast: true, receive: true });
+    }
+  }
+
+  // Inner Great Wall curtain & watchtower (敌楼) along north ridge (z = -17)
+  box(124, 5.2, 2.2, brick, 0, DECK_TOP + 2.6, -15.8, ctx.root, { cast: true, receive: true });
+  for (let mx = -54; mx <= 54; mx += 4) {
+    box(1.8, 1.1, 0.9, brick, mx, DECK_TOP + 5.75, -14.9, ctx.root, { cast: true });
+  }
+  // Watchtower at x = 8, z = -17
+  box(8.4, 9.5, 6.4, brick, 8, DECK_TOP + 4.75, -17.0, ctx.root, { cast: true, receive: true });
+  box(9.2, 0.9, 7.2, 0x383a3e, 8, DECK_TOP + 9.8, -17.0, ctx.root, { cast: true });
+  const gwBannerMat = makeBannerMaterial('平型關大捷', '115.ª DIV. · SHANXI 1937', '#581f18', '#ffd87a');
+  const gwBanner = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.5, 0.16), gwBannerMat);
+  gwBanner.position.set(8, DECK_TOP + 6.5, -13.7);
+  ctx.root.add(gwBanner);
+
+  // Mountain pines on gorge terraces
+  const trunk = mat(0x3a2c1f, 1), leaf = mat(0x233824, 1);
+  for (const [px, pz, s] of [[-42, -20, 1.1], [-18, 20, 1.3], [22, -20, 1.0], [36, 21, 1.25], [-46, 19, 1.15]]) {
+    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 4.5 * s, 6), trunk);
+    tr.position.set(px, DECK_TOP + 6.5, pz);
+    const cr = new THREE.Mesh(new THREE.ConeGeometry(2.2 * s, 4.2 * s, 7), leaf);
+    cr.position.set(px, DECK_TOP + 9.2, pz);
+    ctx.root.add(tr, cr);
+  }
+
+  // Rocky ambush boulders & timber barricades along the pass
+  addCoverWall(ctx, 18, 3.8, 2.6, 1.6, 3.2, darkRock);
+  addCoverWall(ctx, 14, -4.6, 2.4, 1.5, 3.0, loess);
+  addCoverWall(ctx, -4, 1.2, 2.8, 1.7, 3.4, darkRock);
+  addCoverWall(ctx, -22, 6.2, 2.5, 1.5, 2.8, loess);
+
+  for (const [fx, fz] of [[-12, -13], [26, 11]]) {
+    const fl = new THREE.PointLight(0xff7733, 16, 28, 2);
+    fl.position.set(fx, DECK_TOP + 3.2, fz);
+    ctx.root.add(fl);
+    ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 3.2, z: fz });
+  }
+  return ctx;
+}
+
 function buildShanghaiTheater() {
   const ctx = buildStoryArenaBase('shanghai', S.pbr.cobbleMat, 0x3b3230, [46, 6.5], [36, -4.5]);
+  const brick = S.pbr.brickMat;
+  const concrete = S.pbr.concreteMat;
+
   // Suzhou Creek north water strip
   const water = new THREE.Mesh(new THREE.PlaneGeometry(160, 32), new THREE.MeshStandardMaterial({ color: 0x162228, roughness: 0.3, metalness: 0.6 }));
   water.rotation.x = -Math.PI / 2; water.position.set(0, 4.2, -32); ctx.root.add(water);
 
-  // Ruined brick facades lining boulevard + HDR burning windows
+  // Ruined Art-Deco brick facades lining boulevard + HDR burning windows
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.62, 0.20) });
   for (let x = -48; x <= 44; x += 18) {
     for (const z of [-18.5, 18.5]) {
       const h = 8 + (Math.abs(x) % 5);
-      box(14, h, 7, 0x4b352d, x, DECK_TOP + h * 0.5 - 0.5, z, ctx.root, { cast: true, receive: true });
+      box(14, h, 7, brick, x, DECK_TOP + h * 0.5 - 0.5, z, ctx.root, { cast: true, receive: true });
       const win = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 0.2), glowMat);
       win.position.set(x + 2, DECK_TOP + 4.2, z + (z < 0 ? 3.55 : -3.55));
       ctx.root.add(win);
     }
   }
 
-  // Towering Sihang Warehouse fortress at east end (x = 64)
-  box(12, 18, 32, 0x454341, 64, DECK_TOP + 8.5, 0, ctx.root, { cast: true, receive: true });
-  for (const wy of [DECK_TOP + 5, DECK_TOP + 10, DECK_TOP + 14]) {
+  // Detailed Art-Deco Sihang Warehouse fortress at east end (x = 64)
+  box(12, 19, 32, concrete, 64, DECK_TOP + 9.0, 0, ctx.root, { cast: true, receive: true });
+  // Vertical pilasters & stepped cornice
+  for (let pz = -13.5; pz <= 13.5; pz += 4.5) {
+    box(0.8, 19.6, 0.9, brick, 57.7, DECK_TOP + 9.2, pz, ctx.root, { cast: true });
+  }
+  box(12.6, 1.2, 33, 0x393836, 64, DECK_TOP + 18.8, 0, ctx.root);
+  box(10.0, 1.4, 24, 0x393836, 64, DECK_TOP + 20.0, 0, ctx.root);
+  // Shell craters / scorch scars on warehouse facade
+  for (const [sy, sz] of [[DECK_TOP + 6.8, -5.2], [DECK_TOP + 12.0, 4.5], [DECK_TOP + 8.5, 10.2]]) {
+    box(0.3, 1.6, 1.8, 0x221f1c, 57.8, sy, sz, ctx.root);
+  }
+  // Sandbagged lower ground-floor windows & upper glowing slits
+  for (const wz of [-8, -2.5, 2.5, 8]) {
+    box(0.6, 1.4, 2.8, S.pbr.sandMat, 57.7, DECK_TOP + 1.1, wz, ctx.root);
+  }
+  for (const wy of [DECK_TOP + 5.5, DECK_TOP + 10.5, DECK_TOP + 15.0]) {
     for (const wz of [-8, -2.5, 2.5, 8]) {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.6, 2.6), glowMat);
-      w.position.set(57.8, wy, wz);
+      const w = new THREE.Mesh(new THREE.BoxGeometry(0.25, 1.5, 2.5), glowMat);
+      w.position.set(57.75, wy, wz);
       ctx.root.add(w);
     }
   }
+  // Historical mural "抗戰到底" + roof flag
+  const shMuralMat = makeBannerMaterial('抗戰到底', '800 HÉROES · ALMACÉN SIHANG', '#4f1d16', '#f2dca0');
+  const shMural = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 8.2), shMuralMat);
+  shMural.position.set(57.6, DECK_TOP + 3.6, 0);
+  ctx.root.add(shMural);
+  const shPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 6.2, 8), mat(0xd8d0c0, 0.4, 0.6));
+  shPole.position.set(60, DECK_TOP + 23.2, 0);
+  const shFlag = makeWavingFlagMesh(makeROCFlagMaterial());
+  shFlag.position.set(60, DECK_TOP + 25.4, 1.15);
+  ctx.root.add(shPole, shFlag);
 
-  // Street masonry cover blocks
-  addCoverWall(ctx, 18, 0, 2.2, 1.4, 4.2, 0x4f4640);
-  addCoverWall(ctx, -2, 6.2, 3.2, 1.6, 1.8, 0x4f4640);
-  addCoverWall(ctx, -18, -6.0, 3.2, 1.6, 1.8, 0x4f4640);
+  // Burned 1937 Shanghai streetcar / tram wreck as central cover at (16, 0)
+  const tramX = 16, tramZ = 0.5;
+  const tramG = new THREE.Group();
+  tramG.position.set(tramX, DECK_TOP, tramZ);
+  box(6.4, 0.45, 2.2, 0x26282b, 0, 0.55, 0, tramG, { cast: true, metal: 0.7, rough: 0.55 });
+  box(6.2, 1.25, 2.1, 0x3b2b25, 0, 1.4, 0, tramG, { cast: true, receive: true });
+  // Roof + window pillars
+  box(6.5, 0.28, 2.3, 0x2d2926, 0, 2.55, 0, tramG, { cast: true });
+  for (let wx = -2.6; wx <= 2.6; wx += 1.3) {
+    box(0.22, 0.9, 2.1, 0x2a2320, wx, 2.1, 0, tramG);
+  }
+  const wheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.18, 10);
+  for (const wx of [-2.1, 2.1]) {
+    for (const wz of [-1.02, 1.02]) {
+      const wh = new THREE.Mesh(wheelGeo, mat(0x1f2225, 0.5, 0.8));
+      wh.rotation.x = Math.PI / 2;
+      wh.position.set(wx, 0.34, wz);
+      tramG.add(wh);
+    }
+  }
+  ctx.root.add(tramG);
+  ctx.worldColliders.push(tramG);
+  ctx.playerBoxes.push({ minX: tramX - 3.3, maxX: tramX + 3.3, minZ: tramZ - 1.25, maxZ: tramZ + 1.25, topY: DECK_TOP + 2.75 });
+
+  // Wrought-iron streetlamps & Czech hedgehogs
+  for (const [lx, lz] of [[-28, -11.5], [4, -11.5], [32, 11.5]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.11, 4.4, 6), mat(0x232629, 0.5, 0.7));
+    post.position.set(lx, DECK_TOP + 2.2, lz);
+    ctx.root.add(post);
+  }
+  addCzechHedgehog(ctx, 2, 7.2, 0.9, 0.25);
+  addCzechHedgehog(ctx, -16, -6.5, 0.9, -0.3);
+
+  addCoverWall(ctx, -2, 6.2, 3.2, 1.6, 1.8, brick);
+  addCoverWall(ctx, -18, -6.0, 3.2, 1.6, 1.8, brick);
 
   for (const [fx, fz] of [[-12, -9], [16, 9], [52, -7]]) {
     const fl = new THREE.PointLight(0xff6b28, 16, 28, 2);
@@ -640,37 +862,163 @@ function buildShanghaiTheater() {
 }
 
 function buildTaierzhuangTheater() {
-  const ctx = buildStoryArenaBase('taierzhuang', 0x7b6c55, 0x5c4f3d, [46, 6.0], [36, -4.5]);
-  // Grand Canal water strip on south edge
+  const ctx = buildStoryArenaBase('taierzhuang', S.pbr.cobbleMat, 0x5c4f3d, [46, 6.0], [36, -4.5]);
+  const brick = S.pbr.brickMat;
+  const wallMat = S.pbr.wallMat;
+
+  // Grand Canal water strip on south edge + stone parapet overlooking canal
   const canal = new THREE.Mesh(new THREE.PlaneGeometry(160, 28), new THREE.MeshStandardMaterial({ color: 0x223842, roughness: 0.3, metalness: 0.55 }));
   canal.rotation.x = -Math.PI / 2; canal.position.set(0, 4.2, 30); ctx.root.add(canal);
+  for (let px = -52; px <= 52; px += 8) {
+    box(0.85, 1.75, 0.85, wallMat, px, DECK_TOP + 0.88, 13.8, ctx.root, { cast: true });
+  }
 
-  // Courtyard stone houses & broken walls forming urban alleys
+  // Shandong grey-brick courtyard houses with pitched curved eaves (飞檐)
+  const roofMat = mat(0x2e3236, 0.85);
   for (let x = -46; x <= 46; x += 22) {
     for (const z of [-18, 18]) {
-      box(15, 7.5, 6, 0x6e604b, x, DECK_TOP + 3.5, z, ctx.root, { cast: true, receive: true });
-      const roof = box(16, 0.7, 7, 0x2e3236, x, DECK_TOP + 7.4, z, ctx.root);
-      roof.rotation.z = z < 0 ? 0.06 : -0.06;
+      box(15, 7.2, 6, brick, x, DECK_TOP + 3.4, z, ctx.root, { cast: true, receive: true });
+      const roof = box(16.6, 0.65, 7.6, roofMat, x, DECK_TOP + 7.3, z, ctx.root);
+      roof.rotation.x = z < 0 ? 0.14 : -0.14;
+      box(15.2, 0.55, 1.6, roofMat, x, DECK_TOP + 7.85, z, ctx.root);
     }
   }
-  addCoverWall(ctx, 14, -5.5, 1.6, 2.2, 4.5, 0x736652);
-  addCoverWall(ctx, 14,  5.5, 1.6, 2.2, 4.5, 0x736652);
-  addCoverWall(ctx, -4,  0,   2.0, 1.8, 5.2, 0x736652);
-  addCoverWall(ctx, -22, -6.5, 2.2, 2.0, 3.8, 0x736652);
-  addCoverWall(ctx, -22,  6.5, 2.2, 2.0, 3.8, 0x736652);
+
+  // Semiruined stone courtyard archways / gates
+  for (const [gx, gz] of [[14, -5.5], [14, 5.5], [-22, -6.5], [-22, 6.5]]) {
+    addCoverWall(ctx, gx, gz, 1.6, 2.3, 4.4, brick);
+    box(1.9, 0.55, 4.8, wallMat, gx, DECK_TOP + 2.55, gz, ctx.root, { cast: true });
+  }
+  addCoverWall(ctx, -4, 0, 2.0, 1.8, 5.2, wallMat);
+
+  // Overturned wooden cart wreck at (-11, 2.4)
+  const cartG = new THREE.Group();
+  cartG.position.set(-11, DECK_TOP, 2.4);
+  cartG.rotation.set(0.18, 0.4, 0.25);
+  box(2.4, 0.22, 1.5, 0x5c4228, 0, 0.55, 0, cartG, { cast: true });
+  box(2.4, 0.55, 0.14, 0x4f3822, 0, 0.9, -0.68, cartG);
+  box(2.4, 0.55, 0.14, 0x4f3822, 0, 0.9, 0.68, cartG);
+  for (const wz of [-0.82, 0.82]) {
+    const wh = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 6, 12), mat(0x46321f, 0.9));
+    wh.position.set(0, 0.45, wz);
+    cartG.add(wh);
+  }
+  ctx.root.add(cartG);
+  ctx.playerBoxes.push({ minX: -12.3, maxX: -9.7, minZ: 1.2, maxZ: 3.6, topY: DECK_TOP + 1.25 });
+
+  const tzBannerMat = makeBannerMaterial('台兒莊大捷', '5.ª ZONA DE GUERRA · 1938', '#4f2018', '#f5dfa8');
+  const tzBanner = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.5, 4.8), tzBannerMat);
+  tzBanner.position.set(13.1, DECK_TOP + 2.8, -5.5);
+  ctx.root.add(tzBanner);
+
+  const lanternGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.78, 0.28) });
+  for (const [fx, fz] of [[-14, -12], [18, 12]]) {
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), lanternGlow);
+    l.position.set(fx, DECK_TOP + 3.4, fz);
+    ctx.root.add(l);
+    const fl = new THREE.PointLight(0xff9244, 14, 28, 2);
+    fl.position.set(fx, DECK_TOP + 3.2, fz);
+    ctx.root.add(fl);
+    ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 3.2, z: fz });
+  }
+  return ctx;
+}
+
+function buildShanxiRailTheater() {
+  const ctx = buildStoryArenaBase('shanxi_rail', S.pbr.mudTimberMat, 0x474139, [45, 6.2], [36, -4.5]);
+  const brick = S.pbr.brickMat;
+  const steelMat = mat(0x5a6066, 0.45, 0.78);
+  const sleeperMat = mat(0x473322, 0.95);
+
+  // Central Zhengtai railway embankment + ties + steel rails (x: -60..60, z = 0)
+  box(122, 0.25, 4.4, 0x3c3731, 0, DECK_TOP + 0.06, 0, ctx.root, { receive: true });
+  for (let x = -56; x <= 56; x += 2.2) {
+    box(0.45, 0.14, 3.6, sleeperMat, x, DECK_TOP + 0.18, 0, ctx.root);
+  }
+  box(120, 0.15, 0.14, steelMat, 0, DECK_TOP + 0.28, -0.95, ctx.root);
+  box(120, 0.15, 0.14, steelMat, 0, DECK_TOP + 0.28, 0.95, ctx.root);
+
+  // Cylindrical Japanese 3-tier brick blockhouse (炮楼) overlooking north flank (-20, -17)
+  const bhX = -20, bhZ = -17;
+  const cylA = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.2, 4.2, 14), brick);
+  cylA.position.set(bhX, DECK_TOP + 2.1, bhZ); cylA.castShadow = true; cylA.receiveShadow = true;
+  const cylB = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.6, 3.8, 14), brick);
+  cylB.position.set(bhX, DECK_TOP + 6.1, bhZ); cylB.castShadow = true;
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 1.8, 14), mat(0x2f3338, 0.85));
+  roof.position.set(bhX, DECK_TOP + 8.9, bhZ);
+  ctx.root.add(cylA, cylB, roof);
+  const slitMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.78, 0.28) });
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+    const slit = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.32, 0.25), slitMat);
+    slit.position.set(bhX + Math.sin(a) * 3.55, DECK_TOP + 6.3, bhZ + Math.cos(a) * 3.55);
+    slit.rotation.y = a;
+    ctx.root.add(slit);
+  }
+  // Searchlight beam cone from top tier
+  const beam = new THREE.Mesh(
+    new THREE.ConeGeometry(2.6, 12, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffe4a8, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+  );
+  beam.position.set(bhX + 4.5, DECK_TOP + 4.5, bhZ + 5.0);
+  beam.rotation.set(0.55, 0.2, -0.75);
+  ctx.root.add(beam);
+
+  // Telegraph poles & overhead wire line along z = -11
+  const wireMat = mat(0x2a2c30, 0.5, 0.6);
+  for (let px = -45; px <= 45; px += 22) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 6.2, 6), sleeperMat);
+    pole.position.set(px, DECK_TOP + 3.1, -11.2);
+    box(0.14, 0.14, 1.2, sleeperMat, px, DECK_TOP + 5.7, -11.2, ctx.root);
+    ctx.root.add(pole);
+  }
+  box(92, 0.04, 0.04, wireMat, 0, DECK_TOP + 5.75, -10.7, ctx.root);
+  box(92, 0.04, 0.04, wireMat, 0, DECK_TOP + 5.75, -11.7, ctx.root);
+
+  // Armored coal/freight wagons along flanks as sturdy tactical cover
+  for (const [wx, wz] of [[15, 4.8], [-12, 6.5]]) {
+    const wag = box(6.8, 1.95, 2.5, 0x2f3438, wx, DECK_TOP + 1.25, wz, ctx.root, { cast: true, receive: true, metal: 0.65, rough: 0.5 });
+    box(7.0, 0.22, 2.7, 0x222528, wx, DECK_TOP + 0.25, wz, ctx.root);
+    ctx.worldColliders.push(wag);
+    ctx.playerBoxes.push({ minX: wx - 3.5, maxX: wx + 3.5, minZ: wz - 1.35, maxZ: wz + 1.35, topY: DECK_TOP + 2.3 });
+  }
+  addBarbedWireCoil(ctx, 2, -6.2, 3.8, 0.2);
+
+  for (const [fx, fz] of [[-18, -12], [8, 9]]) {
+    const fl = new THREE.PointLight(0xff8438, 16, 30, 2);
+    fl.position.set(fx, DECK_TOP + 3.5, fz);
+    ctx.root.add(fl);
+    ctx.fireLights.push({ light: fl, x: fx, y: DECK_TOP + 3.5, z: fz });
+  }
   return ctx;
 }
 
 function buildChangshaTheater() {
-  const ctx = buildStoryArenaBase('changsha', 0x3b3528, 0x33291e, [42, 6.5], [32, -4.0]);
+  const ctx = buildStoryArenaBase('changsha', S.pbr.mudTimberMat, 0x33291e, [42, 6.5], [32, -4.0]);
+  const timber = S.pbr.mudTimberMat;
+
   // Zig-zag earth & timber trench walls
   addCoverWall(ctx, 20, -4.5, 1.4, 1.4, 5.6, 0x4f402e);
-  addCoverWall(ctx, 16,  5.2, 1.4, 1.4, 5.2, 0x4f402e);
-  addCoverWall(ctx,  0, -5.8, 1.5, 1.4, 5.2, 0x4f402e);
-  addCoverWall(ctx, -2,  5.5, 1.5, 1.4, 5.2, 0x4f402e);
+  addCoverWall(ctx, 16, 5.2, 1.4, 1.4, 5.2, 0x4f402e);
+  addCoverWall(ctx, 0, -5.8, 1.5, 1.4, 5.2, 0x4f402e);
+  addCoverWall(ctx, -2, 5.5, 1.5, 1.4, 5.2, 0x4f402e);
   addCoverWall(ctx, -18, 0.2, 1.6, 1.4, 6.0, 0x4f402e);
 
-  // Wooden watchtowers & pine silhouettes
+  // Wooden duckboard walkways & glossy rain puddles
+  for (let dx = -36; dx <= 42; dx += 4.5) {
+    box(3.8, 0.09, 1.7, timber, dx, DECK_TOP + 0.04, (dx % 9 === 0) ? -2.2 : 2.2, ctx.root, { receive: true });
+  }
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x1a262c, roughness: 0.08, metalness: 0.82 });
+  for (const [px, pz, r] of [[-28, 3.0, 2.2], [-6, -1.8, 2.6], [12, 0.4, 2.1], [28, -2.5, 1.9]]) {
+    const p = new THREE.Mesh(new THREE.CircleGeometry(r, 12), puddleMat);
+    p.rotation.x = -Math.PI / 2;
+    p.position.set(px, DECK_TOP + 0.015, pz);
+    ctx.root.add(p);
+  }
+
+  // Barbed wire rolls & wooden watchtowers
+  addBarbedWireCoil(ctx, 8, 9.2, 4.0, 0.15);
+  addBarbedWireCoil(ctx, -12, -9.0, 4.0, -0.15);
+
   for (const [wx, wz] of [[-26, -17], [10, 17], [46, -17]]) {
     box(3.5, 10, 3.5, 0x4a3926, wx, DECK_TOP + 4.5, wz, ctx.root, { cast: true });
     box(5.0, 0.6, 5.0, 0x362a1d, wx, DECK_TOP + 9.6, wz, ctx.root);
@@ -689,37 +1037,76 @@ function buildChangshaTheater() {
 }
 
 function buildVictory1945Theater() {
-  const ctx = buildStoryArenaBase('victory1945', 0x675e50, 0x4b443b, [48, 6.0], [38, -4.5]);
-  // Mountain cliffs flanking the Hunan pass
+  const ctx = buildStoryArenaBase('victory1945', S.pbr.cobbleMat, 0x4b443b, [48, 6.0], [38, -4.5]);
+  const concrete = S.pbr.concreteMat;
+
+  // Faceted mountain cliffs flanking the Western Hunan pass
   for (let x = -54; x <= 54; x += 18) {
     for (const z of [-22, 22]) {
       const h = 11 + (Math.abs(x) % 7);
       box(20, h, 14, 0x4b4438, x, DECK_TOP + h * 0.5 - 1, z, ctx.root, { cast: true, receive: true });
     }
   }
-  // Concrete Japanese forward bunker & pass cover walls
-  addCoverWall(ctx, 18, -5.5, 2.4, 1.9, 4.5, 0x56544e);
-  addCoverWall(ctx, 18,  5.5, 2.4, 1.9, 4.5, 0x56544e);
-  addCoverWall(ctx, -4,  0,   2.8, 2.0, 5.5, 0x56544e);
 
-  // Victory Flagpole Plaza at (-38, 0)
-  box(2.4, 0.7, 2.4, 0x7b7264, -38, DECK_TOP + 0.35, 0, ctx.root, { cast: true, receive: true });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 10.5, 8), mat(0xd8d0c0, 0.4, 0.6));
-  pole.position.set(-38, DECK_TOP + 5.6, 0);
+  // Concrete Japanese forward casemates with glowing embrasures + anti-tank dragon's teeth
+  addCoverWall(ctx, 18, -5.5, 2.6, 2.0, 4.6, concrete);
+  addCoverWall(ctx, 18, 5.5, 2.6, 2.0, 4.6, concrete);
+  addCoverWall(ctx, -4, 0, 3.0, 2.1, 5.6, concrete);
+  const toothGeo = new THREE.ConeGeometry(0.55, 1.15, 4);
+  for (const [dx, dz] of [[6, -9], [4, -6], [6, 9], [4, 6], [-14, -8], [-14, 8]]) {
+    const dt = new THREE.Mesh(toothGeo, concrete);
+    dt.rotation.y = Math.PI / 4;
+    dt.position.set(dx, DECK_TOP + 0.57, dz);
+    dt.castShadow = true;
+    ctx.root.add(dt);
+    ctx.playerBoxes.push({ minX: dx - 0.5, maxX: dx + 0.5, minZ: dz - 0.5, maxZ: dz + 0.5, topY: DECK_TOP + 1.1 });
+  }
+
+  // Victory Memorial Paifang (牌坊) at x = -42 framing the Flagpole Plaza
+  const pfX = -42;
+  const redColMat = mat(0x8c2019, 0.72);
+  const goldBeamMat = mat(0xd8a83c, 0.5, 0.35);
+  const roofDarkMat = mat(0x283238, 0.85);
+  for (const pz of [-6.8, -2.6, 2.6, 6.8]) {
+    const colH = Math.abs(pz) < 3.5 ? 7.6 : 6.0;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, colH, 10), redColMat);
+    col.position.set(pfX, DECK_TOP + colH * 0.5, pz);
+    col.castShadow = true;
+    ctx.root.add(col);
+    ctx.playerBoxes.push({ minX: pfX - 0.45, maxX: pfX + 0.45, minZ: pz - 0.45, maxZ: pz + 0.45, topY: DECK_TOP + colH });
+  }
+  box(0.75, 0.7, 14.8, goldBeamMat, pfX, DECK_TOP + 5.4, 0, ctx.root);
+  box(0.85, 0.8, 6.4, goldBeamMat, pfX, DECK_TOP + 7.2, 0, ctx.root);
+  box(1.6, 0.65, 7.6, roofDarkMat, pfX, DECK_TOP + 8.0, 0, ctx.root);
+  box(1.4, 0.55, 5.2, roofDarkMat, pfX, DECK_TOP + 6.2, -4.8, ctx.root);
+  ctx.root.add((() => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 5.2), roofDarkMat); b.position.set(pfX, DECK_TOP + 6.2, 4.8); return b; })());
+  const pfPlaqueMat = makeBannerMaterial('抗戰勝利', 'PAZ Y LIBERACIÓN · 1945', '#6e1914', '#ffd873');
+  const pfPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.35, 4.4), pfPlaqueMat);
+  pfPlaque.position.set(pfX + 0.35, DECK_TOP + 6.45, 0);
+  ctx.root.add(pfPlaque);
+
+  // Victory Flagpole Plaza at (-38, 0) with GPU waving ROC national flag
+  box(2.8, 0.7, 2.8, concrete, -38, DECK_TOP + 0.35, 0, ctx.root, { cast: true, receive: true });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 10.8, 8), mat(0xe0d8c8, 0.35, 0.65));
+  pole.position.set(-38, DECK_TOP + 5.7, 0);
   ctx.root.add(pole);
-  const flag = box(0.08, 1.35, 2.2, new THREE.MeshStandardMaterial({ color: 0xcc2b22, emissive: 0x441008, roughness: 0.7 }), -38, DECK_TOP + 2.0, 1.15, ctx.root);
+  const flag = makeWavingFlagMesh(makeROCFlagMaterial());
+  flag.position.set(-38, DECK_TOP + 2.0, 1.15);
+  ctx.root.add(flag);
   ctx.flagMesh = flag;
 
-  const goldFill = new THREE.PointLight(0xffb45c, 26, 48, 2);
-  goldFill.position.set(-38, DECK_TOP + 10, 0);
+  const goldFill = new THREE.PointLight(0xffb45c, 28, 52, 2);
+  goldFill.position.set(-38, DECK_TOP + 10.5, 0);
   ctx.root.add(goldFill);
   return ctx;
 }
 
 const THEATER_BUILDERS = {
   bridge: buildBridgeTheater,
+  pingxingguan: buildPingxingguanTheater,
   shanghai: buildShanghaiTheater,
   taierzhuang: buildTaierzhuangTheater,
+  shanxi_rail: buildShanxiRailTheater,
   changsha: buildChangshaTheater,
   victory1945: buildVictory1945Theater
 };
@@ -803,6 +1190,7 @@ export function initWorld() {
   moon.position.set(-150, 130, -260);
   scene.add(moon);
 
+  // Stars
   const n = 700, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     pos[i * 3] = (Math.random() - 0.5) * 700;
@@ -816,7 +1204,7 @@ export function initWorld() {
   // Shared GPU rain
   const rc = 900, rpos = new Float32Array(rc * 3);
   for (let i = 0; i < rc; i++) {
-    rpos[i * 3]     = (Math.random() - 0.5) * 140;
+    rpos[i * 3] = (Math.random() - 0.5) * 140;
     rpos[i * 3 + 1] = Math.random() * 26;
     rpos[i * 3 + 2] = (Math.random() - 0.5) * 42;
   }
@@ -886,6 +1274,7 @@ export function resolvePlayerCollision(nx, nz) {
   const r = 0.38;
   const blocked = (px, pz) => {
     if (!insideWalkableDeck(px, pz)) return true;
+    // Wanping gate central wall solid masonry around z = [-8..-5] & [5..8] at ground level (passable above on battlements)
     if (S.currentTheater === 'bridge' && S.player.feetY < 10.6 && px > 70.8 && px < 77 && Math.abs(pz) > 4.6) return true;
     for (const b of S.playerBoxes) {
       if (b.broken) continue;

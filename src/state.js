@@ -69,7 +69,7 @@ export const S = {
   drsScale: 1.0,
 
   // Records & medals
-  records: { bestCampaign: 0, bestSurvival: 0, bestWave: 0, totalKills: 0, medals: [] },
+  records: { bestCampaign: 0, bestSurvival: 0, bestWave: 0, totalKills: 0, medals: [], completedChapters: [], lastChapter: 0 },
 
   // Player state
   player: {
@@ -128,6 +128,7 @@ export const S = {
   storyPhaseDone: false,
   storyObjectiveText: '',
   storyProgress: 0,
+  phaseInitialEnemies: 0,
   storyHoldTimer: 0,
   storyHoldMax: 0,
   storyTargets: [],
@@ -136,6 +137,7 @@ export const S = {
   shellshockT: 0,
   storyFlagMesh: null,
   storyFlagRaised: false,
+  manifestLock: null,
 
   // Tactical inventory & weapons
   current: 'rifle',
@@ -207,6 +209,8 @@ export function loadRecords() {
     const raw = localStorage.getItem(REC_KEY);
     if (raw) S.records = Object.assign(S.records, JSON.parse(raw));
     if (!Array.isArray(S.records.medals)) S.records.medals = [];
+    if (!Array.isArray(S.records.completedChapters)) S.records.completedChapters = [];
+    if (typeof S.records.lastChapter !== 'number') S.records.lastChapter = 0;
   } catch {}
   if (S.hooks.updateRecordBanner) S.hooks.updateRecordBanner();
   if (S.hooks.renderAllMedals) S.hooks.renderAllMedals();

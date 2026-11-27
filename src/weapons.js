@@ -10,9 +10,9 @@ import {
 import { spawnCrater, spawnFireParticle, spawnPooledCasing, spawnPooledImpact, spawnPooledTracer } from './pools.js';
 
 const GREN_HANDLE_GEO = new THREE.CylinderGeometry(0.028, 0.032, 0.28, 6);
-const GREN_HEAD_GEO   = new THREE.CylinderGeometry(0.058, 0.058, 0.14, 8);
+const GREN_HEAD_GEO = new THREE.CylinderGeometry(0.058, 0.058, 0.14, 8);
 const MOLO_BOTTLE_GEO = new THREE.CylinderGeometry(0.036, 0.048, 0.24, 7);
-const BLAST_FIRE_GEO  = new THREE.SphereGeometry(0.9, 10, 8);
+const BLAST_FIRE_GEO = new THREE.SphereGeometry(0.9, 10, 8);
 const BLAST_SMOKE_GEO = new THREE.SphereGeometry(1.1, 8, 6);
 
 export function buildViewModels() {
@@ -56,16 +56,31 @@ export function buildViewModels() {
   box(0.14, 0.14, 0.24, 0x4b5338, 0, -0.08, 0.05, sword);
   sword.position.set(0.38, -0.4, -0.45); sword.rotation.set(0.35, -0.12, -0.25); sword.visible = false; vm.add(sword);
 
-  // MP-18 Submachine gun (wooden stock, perforated barrel shroud, side stick magazine)
+  // MP-18 Submachine gun (sculpted wooden stock, perforated cooling shroud with rings, sights, bolt handle, side Trommelmagazin drum)
   const mp18 = new THREE.Group();
-  box(0.10, 0.13, 0.86, 0x623b1e, 0, -0.06, 0.14, mp18);
-  const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.72, 10), mat(0x282b2e, 0.45, 0.75));
-  shroud.rotation.x = Math.PI / 2; shroud.position.set(0, 0.02, -0.42); mp18.add(shroud);
-  const sideMag = box(0.26, 0.045, 0.065, 0x222528, -0.16, 0.02, -0.22, mp18, { metal: 0.75, rough: 0.4 });
-  sideMag.rotation.z = 0.15;
+  const stockMat = mat(0x5d371b, 0.78);
+  const gunSteel = mat(0x282b2e, 0.42, 0.78);
+  box(0.095, 0.12, 0.56, stockMat, 0, -0.06, 0.22, mp18);
+  box(0.09, 0.16, 0.22, stockMat, 0, -0.10, 0.48, mp18); // buttstock
+  box(0.088, 0.11, 0.34, gunSteel, 0, 0.015, -0.02, mp18); // receiver
+  const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.68, 12), gunSteel);
+  shroud.rotation.x = Math.PI / 2; shroud.position.set(0, 0.022, -0.44); mp18.add(shroud);
+  for (const rz of [-0.20, -0.34, -0.48, -0.62]) {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.025, 12), mat(0x1b1e21, 0.35, 0.85));
+    ring.rotation.x = Math.PI / 2; ring.position.set(0, 0.022, rz); mp18.add(ring);
+  }
+  const innerBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), mat(0x1f2225, 0.35, 0.85));
+  innerBbl.rotation.x = Math.PI / 2; innerBbl.position.set(0, 0.022, -0.82); mp18.add(innerBbl);
+  box(0.024, 0.04, 0.025, gunSteel, 0, 0.075, -0.74, mp18); // front sight
+  box(0.035, 0.032, 0.04, gunSteel, 0, 0.075, 0.08, mp18);  // rear sight
+  box(0.08, 0.022, 0.022, mat(0x7c8288, 0.3, 0.85), 0.07, 0.03, -0.05, mp18); // bolt handle
+  const sideFeed = box(0.14, 0.045, 0.06, gunSteel, -0.10, 0.018, -0.18, mp18);
+  sideFeed.rotation.z = 0.14;
+  const trommel = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.052, 14), mat(0x202326, 0.45, 0.82));
+  trommel.rotation.x = Math.PI / 2; trommel.position.set(-0.20, -0.01, -0.18); mp18.add(trommel);
   box(0.13, 0.13, 0.28, 0x4b5338, 0, -0.18, 0.25, mp18);
   const flashM = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.55), transparent: true, opacity: 0.88, depthWrite: false }));
-  flashM.rotation.x = -Math.PI / 2; flashM.position.set(0, 0.02, -0.85); flashM.visible = false; flashM.userData.isFlash = true; mp18.add(flashM);
+  flashM.rotation.x = -Math.PI / 2; flashM.position.set(0, 0.02, -0.92); flashM.visible = false; flashM.userData.isFlash = true; mp18.add(flashM);
   mp18.position.set(0.33, -0.31, -0.48); mp18.rotation.y = -0.04; mp18.visible = false; vm.add(mp18);
 
   S.vmRes = { vm, groups: { rifle, pistol, sword, mp18 }, flashes: { rifle: flashR, pistol: flashP, mp18: flashM } };
@@ -132,13 +147,26 @@ export function setupPlayerAvatarMesh() {
   } else {
     S.playerAvatarBody.add(buildProceduralPlayerFallback());
   }
+  // 29th Army dorsal dadao scabbard with red silk ribbon (红绸)
+  const scb = new THREE.Group();
+  scb.position.set(-0.08, 1.38, -0.22);
+  scb.rotation.set(0.18, 0.08, -0.58);
+  const sheath = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.036), mat(0x3a2a1c, 0.85));
+  const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.22, 0.04), mat(0x222428, 0.6, 0.4));
+  hilt.position.y = 0.54;
+  const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.24, 0.014), mat(0xc9261d, 0.75));
+  ribbon.position.set(0.03, 0.42, -0.02);
+  ribbon.rotation.z = -0.35;
+  scb.add(sheath, hilt, ribbon);
+  S.playerAvatarBody.add(scb);
 }
 
 export function applyWeaponModels() {
   const cfgs = {
-    rifle:  { height: 0.98, rotX: -Math.PI / 2, dz: -0.25, dy: -0.04 },
-    pistol: { height: 0.4,  rotY: Math.PI / 2,  dz: -0.1 },
-    sword:  { height: 1.25, dy: 0.5, dx: -0.1 }
+    rifle: { height: 0.98, rotX: -Math.PI / 2, dz: -0.25, dy: -0.04 },
+    pistol: { height: 0.4, rotY: Math.PI / 2, dz: -0.1 },
+    sword: { height: 1.25, dy: 0.5, dx: -0.1 },
+    mp18: { height: 0.88, rotY: Math.PI / 2, dz: -0.22, dy: -0.02 }
   };
   for (const k of Object.keys(cfgs)) {
     if (!S.ASSETS[k]) continue;
@@ -282,7 +310,7 @@ export function throwGrenade() {
   S.grenades--;
   const g = new THREE.Group();
   const handle = new THREE.Mesh(GREN_HANDLE_GEO, mat(0x6b4423, 0.9));
-  const head   = new THREE.Mesh(GREN_HEAD_GEO, mat(0x2f352e, 0.7, 0.4));
+  const head = new THREE.Mesh(GREN_HEAD_GEO, mat(0x2f352e, 0.7, 0.4));
   head.position.y = 0.18;
   g.add(handle, head);
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(S.camera.quaternion);
@@ -371,25 +399,27 @@ export function callAlliedMortar() {
   if (!S.alive || S.paused || S.cinematic) return;
   if (S.mortarStrikes <= 0) { if (S.hooks.showMsg) S.hooks.showMsg('SIN APOYO DE MORTERO DISPONIBLE', 1.1); playDryFire(); return; }
   S.mortarStrikes--;
-  // Compute aimed point on bridge deck
+  // Compute aimed point on deck using theater-aware Z bounds
+  const zMin = S.currentTheater === 'bridge' ? -15.0 : -13.0;
+  const zMax = S.currentTheater === 'bridge' ? 4.2 : 13.0;
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(S.camera.quaternion);
   let tx = -18, tz = 0;
   if (dir.y < -0.05) {
     const tHit = (DECK_TOP - S.camera.position.y) / dir.y;
     if (tHit > 1 && tHit < 120) {
       tx = Math.max(-55, Math.min(40, S.camera.position.x + dir.x * tHit));
-      tz = Math.max(-15, Math.min(4.2, S.camera.position.z + dir.z * tHit));
+      tz = Math.max(zMin, Math.min(zMax, S.camera.position.z + dir.z * tHit));
     }
   } else {
     tx = Math.max(-55, Math.min(35, S.player.pos.x + dir.x * 26));
-    tz = Math.max(-14, Math.min(3.5, S.player.pos.z + dir.z * 26));
+    tz = Math.max(zMin, Math.min(zMax, S.player.pos.z + dir.z * 26));
   }
-  if (S.hooks.showRadio) S.hooks.showRadio('BATERÍA DE MORTEROS · WANPING', '¡Coordenadas recibidas! Tres proyectiles en camino sobre el puente.', 4.5);
+  if (S.hooks.showRadio) S.hooks.showRadio('BATERÍA DE MORTEROS · ARTILLERÍA', '¡Coordenadas recibidas! Tres proyectiles en camino sobre el sector.', 4.5);
   playMortarWhistle(new THREE.Vector3(tx, DECK_TOP + 6, tz));
 
   [0.7, 1.35, 2.0].forEach((delay, idx) => {
     const ox = tx + (idx - 1) * 5.2 + (Math.random() - 0.5) * 2.5;
-    const oz = Math.max(-14.5, Math.min(3.8, tz + (Math.random() - 0.5) * 3.0));
+    const oz = Math.max(zMin + 0.5, Math.min(zMax - 0.4, tz + (Math.random() - 0.5) * 3.0));
     const ring = new THREE.Mesh(
       new THREE.RingGeometry(1.1, 1.45, 20),
       new THREE.MeshBasicMaterial({ color: 0x55d8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false })
@@ -618,9 +648,9 @@ export function tryUseSupply() {
   const diff = DIFFS[S.diffKey] || DIFFS.normal;
   S.player.hp = Math.min(100, S.player.hp + 35);
   S.player.armor = Math.min(50, S.player.armor + 25);
-  WEAPONS.rifle.reserve  = Math.min(180, WEAPONS.rifle.reserve + 60);
+  WEAPONS.rifle.reserve = Math.min(180, WEAPONS.rifle.reserve + 60);
   WEAPONS.pistol.reserve = Math.min(70, WEAPONS.pistol.reserve + 20);
-  WEAPONS.mp18.reserve   = Math.min(192, WEAPONS.mp18.reserve + 64);
+  WEAPONS.mp18.reserve = Math.min(192, WEAPONS.mp18.reserve + 64);
   S.grenades = Math.min(4, S.grenades + 2);
   S.molotovs = Math.min(3, S.molotovs + 1);
   S.bandages = Math.min(4, S.bandages + 1);

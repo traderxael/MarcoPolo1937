@@ -373,7 +373,11 @@ export function dropInventoryItem(itemId) {
   let nx = S.player.pos.x - Math.sin(S.yaw) * 2.2;
   let nz = S.player.pos.z - Math.cos(S.yaw) * 2.2;
   nx = Math.max(-54, Math.min(72, nx));
-  nz = (nz < -7) ? Math.max(-14.5, Math.min(-11.5, nz)) : Math.max(-3.5, Math.min(3.5, nz));
+  if (S.currentTheater === 'bridge') {
+    nz = (nz < -7) ? Math.max(-14.5, Math.min(-11.5, nz)) : Math.max(-3.5, Math.min(3.5, nz));
+  } else {
+    nz = Math.max(-12.2, Math.min(12.2, nz));
+  }
   spawnLootDrop(itemId, nx, nz, 1.8, S.player.feetY);
   syncInventoryBadge();
   if (S.hooks.updateHUD) S.hooks.updateHUD();

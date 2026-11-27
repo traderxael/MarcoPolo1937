@@ -17,8 +17,129 @@ function makeTex(canvas, repeatX = 1, repeatY = 1, isColor = true) {
   return tex;
 }
 
+function heightToNormalCanvas(heightCanvas, strength = 2.4) {
+  const w = heightCanvas.width, h = heightCanvas.height;
+  const hCtx = heightCanvas.getContext('2d');
+  const src = hCtx.getImageData(0, 0, w, h).data;
+  const [nCvs, nCtx] = makeCanvas(w, h);
+  const out = nCtx.createImageData(w, h);
+  const dst = out.data;
+
+  const sample = (x, y) => {
+    const wx = ((x % w) + w) % w;
+    const wy = ((y % h) + h) % h;
+    return src[(wy * w + wx) * 4] / 255;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const hL = sample(x - 1, y);
+      const hR = sample(x + 1, y);
+      const hU = sample(x, y - 1);
+      const hD = sample(x, y + 1);
+      let nx = (hL - hR) * strength;
+      let ny = (hU - hD) * strength;
+      let nz = 1.0;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+      const idx = (y * w + x) * 4;
+      dst[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+      dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      dst[idx + 3] = 255;
+    }
+  }
+  nCtx.putImageData(out, 0, 0);
+  return nCvs;
+}
+
+const _bannerCache = new Map();
+
+export function makeBannerMaterial(zhText, subText = '', bgHex = '#4f2018', fgHex = '#f2dca0') {
+  const key = `${zhText}|${subText}|${bgHex}|${fgHex}`;
+  if (_bannerCache.has(key)) return _bannerCache.get(key);
+
+  const [cvs, ctx] = makeCanvas(512, 256);
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Subtle fabric weave & weathered border
+  ctx.strokeStyle = fgHex;
+  ctx.lineWidth = 6;
+  ctx.strokeRect(10, 10, 492, 236);
+  ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+  ctx.lineWidth = 2;
+  for (let y = 8; y < 256; y += 12) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = fgHex;
+  ctx.font = 'bold 74px "Microsoft YaHei","SimHei",serif';
+  ctx.fillText(zhText, 256, subText ? 108 : 128);
+  if (subText) {
+    ctx.font = 'bold 26px "Microsoft YaHei","Segoe UI",sans-serif';
+    ctx.fillStyle = '#fff0cc';
+    ctx.fillText(subText, 256, 188);
+  }
+
+  const tex = makeTex(cvs, 1, 1, true);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  const m = new THREE.MeshStandardMaterial({
+    map: tex,
+    roughness: 0.85,
+    metalness: 0.05,
+    emissive: new THREE.Color(bgHex).multiplyScalar(0.18)
+  });
+  _bannerCache.set(key, m);
+  return m;
+}
+
+let _rocFlagMat = null;
+export function makeROCFlagMaterial() {
+  if (_rocFlagMat) return _rocFlagMat;
+  const [cvs, ctx] = makeCanvas(256, 160);
+  // Historical 1937–1945 Republic of China national flag (Red ground, blue canton, 12-ray white sun)
+  ctx.fillStyle = '#b91f1b';
+  ctx.fillRect(0, 0, 256, 160);
+  ctx.fillStyle = '#142c72';
+  ctx.fillRect(0, 0, 128, 80);
+
+  const cx = 64, cy = 40;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  for (let i = 0; i < 24; i++) {
+    const ang = (i * Math.PI) / 12;
+    const rad = i % 2 === 0 ? 27 : 13;
+    const px = cx + Math.cos(ang) * rad;
+    const py = cy + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#142c72';
+  ctx.beginPath(); ctx.arc(cx, cy, 14.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(cx, cy, 11.5, 0, Math.PI * 2); ctx.fill();
+
+  const tex = makeTex(cvs, 1, 1, true);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  _rocFlagMat = new THREE.MeshStandardMaterial({
+    map: tex,
+    emissive: new THREE.Color(0x3a0f0a),
+    roughness: 0.68,
+    metalness: 0.04,
+    side: THREE.DoubleSide
+  });
+  return _rocFlagMat;
+}
+
 export function createPBRTextures() {
-  // 1. Lugouqiao stone cobblestone (color + roughness puddles + bump)
+  // 1. Lugouqiao stone cobblestone (color + roughness puddles + bump + normal)
   const size = 256;
   const [cCol, xCol] = makeCanvas(size, size);
   const [cRgh, xRgh] = makeCanvas(size, size);
@@ -53,7 +174,6 @@ export function createPBRTextures() {
       xRgh.fillRect(bx, by, bw, bh);
     }
   }
-  // Subtle surface grain
   for (let i = 0; i < 900; i++) {
     const gx = (i * 73) % size;
     const gy = (i * 137) % size;
@@ -64,12 +184,15 @@ export function createPBRTextures() {
   const cobbleMap = makeTex(cCol, 24, 3, true);
   const cobbleRgh = makeTex(cRgh, 24, 3, false);
   const cobbleBmp = makeTex(cBmp, 24, 3, false);
+  const cobbleNrm = makeTex(heightToNormalCanvas(cBmp, 2.5), 24, 3, false);
 
   const cobbleMat = new THREE.MeshStandardMaterial({
     map: cobbleMap,
     roughnessMap: cobbleRgh,
     bumpMap: cobbleBmp,
-    bumpScale: 0.045,
+    bumpScale: 0.04,
+    normalMap: cobbleNrm,
+    normalScale: new THREE.Vector2(0.75, 0.75),
     roughness: 0.88,
     metalness: 0.08
   });
@@ -87,7 +210,8 @@ export function createPBRTextures() {
       const s = 104 + ((r * 19 + c * 23) & 23);
       xwCol.fillStyle = `rgb(${s + 10}, ${s + 2}, ${s - 8})`;
       xwCol.fillRect(c * 64 + off + 2, r * 32 + 2, 60, 28);
-      xwBmp.fillStyle = `rgb(${165 + ((r * c * 11) & 35)},${165 + ((r * c * 11) & 35)},${165 + ((r * c * 11) & 35)})`;
+      const bv = 165 + ((r * c * 11) & 35);
+      xwBmp.fillStyle = `rgb(${bv},${bv},${bv})`;
       xwBmp.fillRect(c * 64 + off + 2, r * 32 + 2, 60, 28);
     }
   }
@@ -95,6 +219,8 @@ export function createPBRTextures() {
     map: makeTex(wCol, 3, 2, true),
     bumpMap: makeTex(wBmp, 3, 2, false),
     bumpScale: 0.035,
+    normalMap: makeTex(heightToNormalCanvas(wBmp, 2.2), 3, 2, false),
+    normalScale: new THREE.Vector2(0.7, 0.7),
     roughness: 0.92,
     metalness: 0.04
   });
@@ -120,11 +246,112 @@ export function createPBRTextures() {
     map: makeTex(sCol, 2, 2, true),
     bumpMap: makeTex(sBmp, 2, 2, false),
     bumpScale: 0.03,
+    normalMap: makeTex(heightToNormalCanvas(sBmp, 1.6), 2, 2, false),
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.96,
     metalness: 0.01
   });
 
-  // 4. Radial blast crater decal
+  // 4. Aged Chinese grey-reddish brick (Sihang, Taierzhuang, Zhengtai blockhouse)
+  const [bCol, xbCol] = makeCanvas(256, 256);
+  const [bBmp, xbBmp] = makeCanvas(256, 256);
+  xbCol.fillStyle = '#3c3631';
+  xbCol.fillRect(0, 0, 256, 256);
+  xbBmp.fillStyle = '#383838';
+  xbBmp.fillRect(0, 0, 256, 256);
+  const bRows = 12, bCols = 6;
+  const bw = 256 / bCols, bh = 256 / bRows;
+  for (let r = 0; r < bRows; r++) {
+    const off = (r % 2) * (bw * 0.5);
+    for (let c = -1; c <= bCols; c++) {
+      const tone = 72 + ((r * 23 + c * 37) & 31);
+      const redShift = ((r * 7 + c * 13) % 3 === 0) ? 16 : 6;
+      xbCol.fillStyle = `rgb(${tone + redShift}, ${tone + 2}, ${tone - 5})`;
+      xbCol.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+      const bv = 170 + ((r * 11 + c * 17) & 47);
+      xbBmp.fillStyle = `rgb(${bv},${bv},${bv})`;
+      xbBmp.fillRect(c * bw + off + 2, r * bh + 2, bw - 4, bh - 4);
+    }
+  }
+  const brickMat = new THREE.MeshStandardMaterial({
+    map: makeTex(bCol, 3, 2, true),
+    bumpMap: makeTex(bBmp, 3, 2, false),
+    bumpScale: 0.032,
+    normalMap: makeTex(heightToNormalCanvas(bBmp, 2.3), 3, 2, false),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.9,
+    metalness: 0.05
+  });
+
+  // 5. Reinforced concrete with shell-pockmarks & roughness variation (Sihang, 1945 bunkers)
+  const [ctCol, xctCol] = makeCanvas(256, 256);
+  const [ctRgh, xctRgh] = makeCanvas(256, 256);
+  const [ctBmp, xctBmp] = makeCanvas(256, 256);
+  xctCol.fillStyle = '#605e59';
+  xctCol.fillRect(0, 0, 256, 256);
+  xctRgh.fillStyle = '#cfcfcf';
+  xctRgh.fillRect(0, 0, 256, 256);
+  xctBmp.fillStyle = '#808080';
+  xctBmp.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 650; i++) {
+    const px = (i * 97) % 256;
+    const py = (i * 193) % 256;
+    const sz = 2 + (i % 5);
+    const v = 82 + (i % 34);
+    xctCol.fillStyle = `rgba(${v},${v - 1},${v - 3},0.35)`;
+    xctCol.fillRect(px, py, sz, sz);
+    const rv = 140 + (i % 75);
+    xctRgh.fillStyle = `rgb(${rv},${rv},${rv})`;
+    xctRgh.fillRect(px, py, sz, sz);
+    const bv = (i % 9 === 0) ? 55 : 145 + (i % 40);
+    xctBmp.fillStyle = `rgb(${bv},${bv},${bv})`;
+    xctBmp.fillRect(px, py, sz, sz);
+  }
+  const concreteMat = new THREE.MeshStandardMaterial({
+    map: makeTex(ctCol, 2, 2, true),
+    roughnessMap: makeTex(ctRgh, 2, 2, false),
+    normalMap: makeTex(heightToNormalCanvas(ctBmp, 1.8), 2, 2, false),
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughness: 0.86,
+    metalness: 0.08
+  });
+
+  // 6. Mud & trench timber planks with rain puddle roughness (Changsha, Pingxingguan)
+  const [mCol, xmCol] = makeCanvas(256, 256);
+  const [mRgh, xmRgh] = makeCanvas(256, 256);
+  const [mBmp, xmBmp] = makeCanvas(256, 256);
+  xmCol.fillStyle = '#3d3324';
+  xmCol.fillRect(0, 0, 256, 256);
+  xmRgh.fillStyle = '#8e8e8e';
+  xmRgh.fillRect(0, 0, 256, 256);
+  xmBmp.fillStyle = '#686868';
+  xmBmp.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 256; y += 32) {
+    const shade = 52 + ((y * 3) & 23);
+    xmCol.fillStyle = `rgb(${shade + 12}, ${shade + 2}, ${shade - 10})`;
+    xmCol.fillRect(0, y + 3, 256, 25);
+    xmBmp.fillStyle = '#b4b4b4';
+    xmBmp.fillRect(0, y + 3, 256, 25);
+    const puddle = ((y / 32) % 3 === 0) ? 42 : 168;
+    xmRgh.fillStyle = `rgb(${puddle},${puddle},${puddle})`;
+    xmRgh.fillRect(0, y + 3, 256, 25);
+  }
+  for (let i = 0; i < 420; i++) {
+    const px = (i * 61) % 256;
+    const py = (i * 113) % 256;
+    xmCol.fillStyle = (i % 3 === 0) ? 'rgba(26,20,14,0.45)' : 'rgba(92,78,52,0.25)';
+    xmCol.fillRect(px, py, 6, 4);
+  }
+  const mudTimberMat = new THREE.MeshStandardMaterial({
+    map: makeTex(mCol, 12, 3, true),
+    roughnessMap: makeTex(mRgh, 12, 3, false),
+    normalMap: makeTex(heightToNormalCanvas(mBmp, 2.0), 12, 3, false),
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.78,
+    metalness: 0.08
+  });
+
+  // 7. Radial blast crater decal
   const [crCvs, xCr] = makeCanvas(128, 128);
   const grad = xCr.createRadialGradient(64, 64, 6, 64, 64, 62);
   grad.addColorStop(0.0, 'rgba(14,12,10,0.92)');
@@ -147,10 +374,17 @@ export function createPBRTextures() {
     cobbleMat,
     wallMat,
     sandMat,
+    brickMat,
+    concreteMat,
+    mudTimberMat,
     craterMat,
     setRainWetness(active) {
       cobbleMat.roughness = active ? 0.24 : 0.88;
       cobbleMat.metalness = active ? 0.26 : 0.08;
+      brickMat.roughness = active ? 0.42 : 0.90;
+      brickMat.metalness = active ? 0.16 : 0.05;
+      mudTimberMat.roughness = active ? 0.28 : 0.78;
+      mudTimberMat.metalness = active ? 0.22 : 0.08;
     }
   };
 }

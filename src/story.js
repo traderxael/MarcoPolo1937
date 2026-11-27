@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { CAMPAIGN_MISSIONS, DECK_TOP, WAVES, WEAPONS } from './config.js';
-import { $, S, addScore, unlockMedal } from './state.js';
+import { $, S, addScore, saveRecords, unlockMedal } from './state.js';
 import { box, mat } from './world.js';
 import {
   noiseBurst, playBombPlant, playBombTick, playChargeBugle, playRadioChirp,
-  playShellshock, playSupply, playVictoryFanfare, tone
+  playShellshock, playSupply, playVictoryFanfare
 } from './audio.js';
 import { spawnFireParticle, spawnPooledImpact, spawnPooledTracer } from './pools.js';
 import { applyPlayerDamage, spawnArtilleryBlast } from './weapons.js';
@@ -107,45 +107,131 @@ function makeTargetBeacon(parent, height, colorHex = 0xffd447) {
   return { ring, gem };
 }
 
+function buildTruckMesh(g) {
+  const cabMat = mat(0x4a4f3c, 0.78, 0.25);
+  const bedMat = mat(0x4d4330, 0.9);
+  const wheelMat = mat(0x1b1d1f, 0.85, 0.15);
+  const chassis = box(4.6, 0.28, 1.85, 0x26292c, 0, 0.56, 0, g, { cast: true });
+  const cab = box(1.5, 1.25, 1.78, cabMat, 1.45, 1.32, 0, g, { cast: true, receive: true });
+  box(0.45, 0.72, 1.66, 0x35392c, 2.25, 1.05, 0, g, { cast: true }); // hood
+  box(0.08, 0.45, 1.25, 0x222526, 2.49, 1.05, 0, g); // grille
+  const bed = box(2.8, 0.92, 1.9, bedMat, -0.82, 1.15, 0, g, { cast: true, receive: true });
+  box(2.6, 0.72, 1.72, 0x6b6046, -0.82, 1.82, 0, g, { cast: true }); // canvas tarp
+  const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12);
+  for (const wx of [1.65, -0.45, -1.65]) {
+    for (const wz of [-0.95, 0.95]) {
+      const wh = new THREE.Mesh(wGeo, wheelMat);
+      wh.rotation.x = Math.PI / 2;
+      wh.position.set(wx, 0.38, wz);
+      g.add(wh);
+    }
+  }
+  return [chassis, cab, bed];
+}
+
 function spawnTargetMesh(spec) {
   const g = new THREE.Group();
   g.position.set(spec.x, spec.y || DECK_TOP, spec.z);
   const hitboxes = [];
   let flash = null;
+  let headGroup = null;
 
   if (spec.type === 'mg_nest') {
-    // Sandbag bunker + Japanese Type 92 tripod MG
-    const sb1 = box(1.2, 1.0, 3.2, S.pbr ? S.pbr.sandMat : 0x8b7e62, 0.75, 0.5, 0, g, { cast: true, receive: true });
-    const body = box(1.0, 0.55, 0.65, 0x2a2e30, 0.1, 1.15, 0, g, { rough: 0.5, metal: 0.7 });
-    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.35, 8), mat(0x222628, 0.4, 0.75));
+    // Semicircular sandbag bunker + tripod + rotating Type 92 heavy machine gun with cooling fins
+    const sMat = S.pbr ? S.pbr.sandMat : 0x8b7e62;
+    const sbMain = box(1.2, 1.05, 3.3, sMat, 0.78, 0.52, 0, g, { cast: true, receive: true });
+    const sbFlankL = box(1.4, 0.95, 0.75, sMat, 0.1, 0.48, -1.45, g, { cast: true });
+    const sbFlankR = box(1.4, 0.95, 0.75, sMat, 0.1, 0.48,  1.45, g, { cast: true });
+    const legMat = mat(0x282b2e, 0.6, 0.65);
+    for (const [lx, lz, rz] of [[-0.45, 0, -0.35], [0.3, -0.4, 0.35], [0.3, 0.4, 0.35]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.1, 6), legMat);
+      leg.position.set(lx, 0.55, lz); leg.rotation.z = rz; g.add(leg);
+    }
+    headGroup = new THREE.Group();
+    headGroup.position.set(0, 1.18, 0);
+    const body = box(1.05, 0.34, 0.45, 0x2a2e30, 0, 0, 0, headGroup, { rough: 0.45, metal: 0.78 });
+    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 1.4, 10), mat(0x222628, 0.4, 0.8));
     gunBarrel.rotation.z = Math.PI / 2;
-    gunBarrel.position.set(0.95, 1.2, 0);
+    gunBarrel.position.set(0.92, 0.04, 0);
+    headGroup.add(gunBarrel);
+    for (let fx = 0.5; fx <= 1.25; fx += 0.15) {
+      const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 10), mat(0x1b1e20, 0.35, 0.85));
+      fin.rotation.z = Math.PI / 2; fin.position.set(fx, 0.04, 0);
+      headGroup.add(fin);
+    }
     flash = new THREE.Mesh(
       new THREE.ConeGeometry(0.14, 0.42, 6),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.2, 0.45), transparent: true, opacity: 0.92, depthWrite: false })
     );
     flash.rotation.z = -Math.PI / 2;
-    flash.position.set(1.75, 1.2, 0);
+    flash.position.set(1.75, 0.04, 0);
     flash.visible = false;
-    g.add(gunBarrel, flash);
-    hitboxes.push(sb1, body);
+    headGroup.add(flash);
+    g.add(headGroup);
+    hitboxes.push(sbMain, sbFlankL, sbFlankR, body);
   } else if (spec.type === 'sabotage') {
-    if (spec.id === 'sh_cannon' || spec.id === 'cs_mortar') {
-      box(1.5, 0.75, 1.8, 0x454a3c, 0, 0.38, 0, g, { cast: true, receive: true });
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 2.3, 10), mat(0x2c302e, 0.45, 0.75));
-      tube.rotation.z = -1.15;
-      tube.position.set(0.55, 1.15, 0);
+    if (spec.id === 'sh_cannon') {
+      // Type 92 75mm Infantry/Mountain Gun (shield, spoked wheels, split trails, breech)
+      const gunMat = mat(0x454a3c, 0.65, 0.45);
+      const steel = mat(0x282c2e, 0.45, 0.78);
+      box(0.12, 1.15, 1.65, gunMat, 0.55, 0.82, 0, g, { cast: true }); // armored shield
+      box(0.95, 0.42, 0.48, steel, -0.1, 0.62, 0, g, { cast: true });  // breech & cradle
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 2.35, 10), steel);
+      tube.rotation.z = -1.25; tube.position.set(0.75, 1.05, 0);
       g.add(tube);
+      for (const wz of [-0.88, 0.88]) {
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.075, 7, 14), mat(0x3a3228, 0.8));
+        rim.position.set(0.25, 0.52, wz);
+        g.add(rim);
+      }
+      for (const sz of [-0.45, 0.45]) {
+        const trail = box(1.9, 0.14, 0.14, gunMat, -1.0, 0.25, sz * 1.35, g, { cast: true });
+        trail.rotation.y = sz < 0 ? 0.28 : -0.28;
+      }
+    } else if (spec.id === 'cs_mortar') {
+      // Twin mortar battery + ammo shell crates
+      const base = mat(0x3a3e38, 0.6, 0.6);
+      for (const mz of [-0.65, 0.65]) {
+        box(0.75, 0.14, 0.75, base, 0, 0.08, mz, g);
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.55, 10), mat(0x282b2e, 0.45, 0.78));
+        tube.rotation.z = -0.58; tube.position.set(0.28, 0.85, mz);
+        g.add(tube);
+      }
+      box(1.1, 0.55, 0.8, 0x5c4a32, -0.75, 0.28, 0, g, { cast: true });
+    } else if (spec.id === 'px_truck1' || spec.id === 'px_truck2') {
+      buildTruckMesh(g);
+    } else if (spec.id === 'hr_rail1') {
+      // Railway switch box + stacked demolition sleepers & signal mast
+      box(1.4, 0.9, 1.4, 0x3b3832, 0, 0.45, 0, g, { cast: true });
+      const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), mat(0x9a2b20, 0.5, 0.7));
+      lever.position.set(0.4, 1.2, 0.5); lever.rotation.z = 0.28;
+      g.add(lever);
+    } else if (spec.id === 'hr_rail2') {
+      // Armored munitions rail car
+      box(4.4, 0.35, 2.3, 0x222528, 0, 0.48, 0, g, { cast: true });
+      box(4.2, 1.65, 2.2, 0x453b31, 0, 1.48, 0, g, { cast: true, receive: true });
+      box(4.4, 0.28, 2.35, 0x2d3034, 0, 2.38, 0, g);
+    } else if (spec.id === 'vic_bunk') {
+      // Concrete command casemate bunker with embrasure
+      const cMat = S.pbr ? S.pbr.concreteMat : 0x56544e;
+      box(3.4, 2.2, 3.2, cMat, 0, 1.1, 0, g, { cast: true, receive: true });
+      box(3.8, 0.45, 3.6, 0x42403b, 0, 2.35, 0, g, { cast: true });
+      box(0.25, 0.36, 1.8, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.55, 0.18) }), 1.72, 1.35, 0, g);
     } else {
-      // Ammo / Bunker sabotage cache
-      box(2.2, 1.45, 2.2, 0x4d4638, 0, 0.72, 0, g, { cast: true, receive: true });
-      box(1.1, 0.7, 1.1, 0x733224, 0.35, 1.75, 0.2, g, { cast: true });
+      // Stacked ammunition depot crates with canvas tarp
+      box(2.3, 1.15, 2.2, 0x524532, 0, 0.58, 0, g, { cast: true, receive: true });
+      box(1.3, 0.75, 1.2, 0x733224, 0.25, 1.5, 0.18, g, { cast: true });
+      box(0.95, 0.6, 0.95, 0x62543b, -0.45, 1.42, -0.25, g, { cast: true });
     }
   } else if (spec.type === 'flag') {
     // Flag target relies on world's built Victory Flagpole mesh
+  } else if (spec.type === 'waypoint') {
+    // Reach-zone beacon uses ring + octahedron gem at height
   }
 
-  const beacon = makeTargetBeacon(g, spec.type === 'flag' ? 3.8 : 2.5, spec.type === 'flag' ? 0xffe87a : 0xffaa3b);
+  const beaconColor = spec.type === 'flag' ? 0xffe87a : (spec.type === 'waypoint' ? 0x7dffb3 : 0xffaa3b);
+  const beaconH = spec.type === 'flag' ? 3.8 : (spec.type === 'waypoint' ? 2.2 : 2.6);
+  const beacon = makeTargetBeacon(g, beaconH, beaconColor);
   S.scene.add(g);
 
   const tgt = {
@@ -153,6 +239,7 @@ function spawnTargetMesh(spec) {
     group: g,
     beacon,
     flash,
+    headGroup,
     hitboxes,
     maxHp: spec.hp || 140,
     hp: spec.hp || 140,
@@ -194,6 +281,15 @@ export function startStoryPhase(phaseIdx) {
   S.storyHoldMax = phase.dur || 0;
   S.storyHoldTimer = phase.dur || 0;
 
+  if (phase.type === 'raise_flag') {
+    for (const e of S.enemies) {
+      if (!e.userData.dead && S.hooks.killEnemy) {
+        e.userData.hp = 0;
+        S.hooks.killEnemy(e, true, { weapon: 'Victoria', isAlly: true });
+      }
+    }
+  }
+
   if (phase.squad && S.hooks.setSquadAnchors) {
     S.hooks.setSquadAnchors(phase.squad[0], phase.squad[1], false);
     if (phaseIdx > 0) playChargeBugle();
@@ -203,13 +299,16 @@ export function startStoryPhase(phaseIdx) {
   if (phase.targets) phase.targets.forEach(spawnTargetMesh);
   syncWaypointToActiveTarget();
 
+  S.phaseInitialEnemies = 0;
   if (phase.spawn && phase.spawn.count > 0 && S.hooks.spawnEnemy) {
     const roles = phase.spawn.roles || ['rifleman'];
+    const lane = phase.spawn.lane || 'main';
     for (let i = 0; i < phase.spawn.count; i++) {
       const role = roles[i % roles.length];
-      const e = S.hooks.spawnEnemy(role, 'main');
+      const e = S.hooks.spawnEnemy(role, lane);
       if (e) e.position.x = -36 - (i % 4) * 5 - Math.random() * 6;
     }
+    S.phaseInitialEnemies = phase.spawn.count;
   }
   if (phase.spawn && phase.spawn.tankette && S.hooks.spawnTankette) {
     S.hooks.spawnTankette();
@@ -232,6 +331,7 @@ export function startStoryMission(missionIdx) {
   S.storyHoldTimer = 0;
   S.storyHoldMax = 0;
   S.storyProgress = 0;
+  S.phaseInitialEnemies = 0;
   clearStorySetPieces();
 
   if (!m) {
@@ -241,7 +341,7 @@ export function startStoryMission(missionIdx) {
 
   const prevTheater = S.currentTheater;
   if (S.hooks.activateTheater) S.hooks.activateTheater(m.theater);
-  if ((prevTheater !== m.theater || m.id >= 4 || !S.alive) && m.spawnStart) {
+  if ((prevTheater !== m.theater || !S.alive || m.spawnStart) && m.spawnStart) {
     S.player.pos.set(m.spawnStart[0], DECK_TOP + 1.7, m.spawnStart[1]);
     S.player.feetY = DECK_TOP; S.player.velY = 0; S.player.onGround = true;
     S.yaw = S.targetYaw = Math.PI / 2;
@@ -266,7 +366,6 @@ export function startStoryMission(missionIdx) {
 export function advanceStoryPhase() {
   if (!S.storyMission || !S.storyMission.phases) return;
   addScore(150);
-  // Light field resupply between phases
   S.player.hp = Math.min(100, S.player.hp + 15);
   S.bandages = Math.min(4, S.bandages + 1);
   WEAPONS.rifle.reserve = Math.min(180, WEAPONS.rifle.reserve + 25);
@@ -289,12 +388,23 @@ export function completeCurrentMission() {
   if (m.storyMid) showStorySubtitle(m.storyMid[0], m.storyMid[1], 6.0);
 
   const curIdx = S.wave;
-  if (curIdx === 3) unlockMedal('wanping_hero');
-  if (curIdx === 4) unlockMedal('sihang_hero');
+  if (!Array.isArray(S.records.completedChapters)) S.records.completedChapters = [];
+  if (!S.records.completedChapters.includes(curIdx)) S.records.completedChapters.push(curIdx);
+  const nextIdx = curIdx + 1;
+  if (curIdx < 9) {
+    S.records.lastChapter = Math.max(S.records.lastChapter || 0, nextIdx);
+  }
+  saveRecords();
 
-  if (curIdx < 7) {
-    const nextIdx = curIdx + 1;
-    if (S.hooks.showTacticalBriefing) {
+  if (curIdx === 3) unlockMedal('wanping_hero');
+  if (curIdx === 4) unlockMedal('pingxingguan_victor');
+  if (curIdx === 5) unlockMedal('sihang_hero');
+  if (curIdx === 7) unlockMedal('hundred_regiments');
+
+  if (curIdx < 9) {
+    if (S.hooks.transitionToChapter) {
+      S.hooks.transitionToChapter(nextIdx);
+    } else if (S.hooks.showTacticalBriefing) {
       S.hooks.showTacticalBriefing(nextIdx, () => {
         if (S.hooks.startWave) S.hooks.startWave(nextIdx);
       });
@@ -381,7 +491,10 @@ export function tryStoryInteract() {
       playVictoryFanfare();
       addScore(1000);
       unlockMedal('china_liberated');
-      showStorySubtitle('VICTORIA DE 1945 · 抗战胜利', '¡La bandera china vuelve a ondear libre! Tras ocho años de lucha heroica desde Lugouqiao hasta 1945, la invasión ha sido derrotada.', 7.0);
+      if (!Array.isArray(S.records.completedChapters)) S.records.completedChapters = [];
+      if (!S.records.completedChapters.includes(9)) S.records.completedChapters.push(9);
+      saveRecords();
+      showStorySubtitle('VICTORIA DE 1945 · 抗战胜利', '¡La bandera china vuelve a ondear libre bajo el Arco de la Victoria! Tras ocho años de lucha heroica desde Lugouqiao hasta 1945, la invasión ha sido derrotada.', 7.0);
       renderObjectiveHud();
       flagEndTimer = setTimeout(() => {
         if (S.alive && S.hooks.victory) S.hooks.victory();
@@ -423,7 +536,6 @@ export function updateStory(dt, t) {
     S.storyFlagMesh.position.y = Math.min(DECK_TOP + 9.4, S.storyFlagMesh.position.y + dt * 4.8);
   }
 
-  // Animate beacons & enemy MG nest fire
   for (const tgt of S.storyTargets) {
     if (tgt.destroyed) continue;
     if (tgt.beacon) {
@@ -432,6 +544,15 @@ export function updateStory(dt, t) {
       tgt.beacon.ring.scale.set(sc, sc, 1);
     }
     if (tgt.type === 'mg_nest') {
+      if (tgt.headGroup) {
+        const dx = S.player.pos.x - tgt.x;
+        const dz = S.player.pos.z - tgt.z;
+        const desiredRot = Math.atan2(-dz, dx);
+        let dRot = desiredRot - tgt.headGroup.rotation.y;
+        while (dRot > Math.PI) dRot -= Math.PI * 2;
+        while (dRot < -Math.PI) dRot += Math.PI * 2;
+        tgt.headGroup.rotation.y += dRot * Math.min(1, dt * 3.5);
+      }
       if (tgt.flashT > 0) {
         tgt.flashT -= dt;
         if (tgt.flashT <= 0 && tgt.flash) tgt.flash.visible = false;
@@ -449,6 +570,7 @@ export function updateStory(dt, t) {
           tgt.flashT = 0.06;
           if (tgt.flash) tgt.flash.visible = true;
           const from = new THREE.Vector3(tgt.x + 1.75, DECK_TOP + 1.2, tgt.z);
+          if (tgt.flash) { tgt.flash.updateWorldMatrix(true, false); tgt.flash.getWorldPosition(from); }
           const plTarget = S.player.pos.clone().add(new THREE.Vector3(0, -0.15, 0));
           const dir = new THREE.Vector3().subVectors(plTarget, from);
           const dLen = dir.length() || 1;
@@ -472,7 +594,6 @@ export function updateStory(dt, t) {
     }
   }
 
-  // Planted explosive bombs countdown
   for (let i = S.plantedBombs.length - 1; i >= 0; i--) {
     const b = S.plantedBombs[i];
     b.timer -= dt;
@@ -510,7 +631,6 @@ export function updateStory(dt, t) {
     }
   }
 
-  // Evaluate story mission phase progression (chapters 4..7)
   const m = S.storyMission;
   if (S.gameMode !== 'campaign' || !m || !m.phases || S.storyPhaseDone) {
     renderObjectiveHud();
@@ -522,8 +642,26 @@ export function updateStory(dt, t) {
   const liveEnemies = S.enemies.filter(e => !e.userData.dead).length;
   const tankAlive = !!(S.tankette && !S.tankette.userData.dead);
 
-  if (phase.type === 'clear_sector') {
-    const total = Math.max(1, phase.spawn ? phase.spawn.count : 5);
+  if (phase.type === 'reach_zone') {
+    const wp = S.storyTargets.find(x => !x.destroyed);
+    if (wp) {
+      const dist2d = Math.hypot(S.player.pos.x - wp.x, S.player.pos.z - wp.z);
+      const distY = Math.abs(S.player.feetY - (wp.y || DECK_TOP));
+      const rad = wp.radius || 3.5;
+      S.storyProgress = Math.max(0, Math.min(99, Math.round((1 - Math.min(1, dist2d / 28)) * 100)));
+      if (dist2d < rad && distY < 2.2) {
+        wp.destroyed = true;
+        if (wp.group) S.scene.remove(wp.group);
+        addScore(150);
+        advanceStoryPhase();
+        return;
+      }
+    } else {
+      advanceStoryPhase();
+      return;
+    }
+  } else if (phase.type === 'clear_sector') {
+    const total = Math.max(1, S.phaseInitialEnemies || (phase.spawn ? phase.spawn.count : 5));
     S.storyProgress = Math.round(((total - Math.min(total, liveEnemies)) / total) * 100);
     if (liveEnemies === 0) advanceStoryPhase();
   } else if (phase.type === 'destroy_nest') {
@@ -537,10 +675,9 @@ export function updateStory(dt, t) {
   } else if (phase.type === 'hold_timer') {
     S.storyHoldTimer = Math.max(0, S.storyHoldTimer - dt);
     S.storyProgress = Math.round(((S.storyHoldMax - S.storyHoldTimer) / Math.max(1, S.storyHoldMax)) * 100);
-    // Keep pressure alive with occasional spawns during holdout
     if (liveEnemies < 3 && S.storyHoldTimer > 3.5 && S.hooks.spawnEnemy) {
       const roles = phase.spawn && phase.spawn.roles ? phase.spawn.roles : ['rifleman', 'charger'];
-      S.hooks.spawnEnemy(roles[Math.floor(Math.random() * roles.length)], 'main');
+      S.hooks.spawnEnemy(roles[Math.floor(Math.random() * roles.length)], phase.spawn?.lane || 'main');
     }
     if (S.storyHoldTimer <= 0) {
       for (const e of S.enemies) {

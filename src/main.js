@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../libs/meshopt_decoder.module.js';
 import {
-  CHAPTER_TITLES, CINE_SCRIPTS, DECK_TOP, DIFFS, MID_WAVE_RADIOS,
+  CAMPAIGN_MISSIONS, CHAPTER_TITLES, CINE_SCRIPTS, DECK_TOP, DIFFS, MID_WAVE_RADIOS,
   MODEL_URLS, SQUAD_ORDERS, WAVE_BANNERS, WAVE_RADIOS, WAVES, WEAPONS
 } from './config.js';
 import { $, S, addScore, loadRecords, saveRecords, unlockMedal } from './state.js';
@@ -61,6 +61,7 @@ Object.assign(S.hooks, {
   activateTheater,
   setSquadAnchors,
   startWave,
+  transitionToChapter,
   victory,
   showTacticalBriefing,
   damageStoryTarget,
@@ -115,15 +116,15 @@ export function lockPointer() {
       res.catch(() => {
         try {
           const p2 = el.requestPointerLock();
-          if (p2 && p2.catch) p2.catch(() => {});
-        } catch {}
+          if (p2 && p2.catch) p2.catch(() => { });
+        } catch { }
       });
     }
   } catch {
     try {
       const p2 = el.requestPointerLock();
-      if (p2 && p2.catch) p2.catch(() => {});
-    } catch {}
+      if (p2 && p2.catch) p2.catch(() => { });
+    } catch { }
   }
 }
 
@@ -275,7 +276,7 @@ addEventListener('mousemove', e => {
   const dy = Math.max(-180, Math.min(180, rawY));
   const sensMult = S.aiming ? 0.62 : 1.0;
   const step = 0.0019 * S.mouseSens * sensMult;
-  S.targetYaw   -= dx * step;
+  S.targetYaw -= dx * step;
   S.targetPitch -= dy * step;
   if (S.mgMounted) {
     S.targetYaw = Math.max(Math.PI / 2 - 0.85, Math.min(Math.PI / 2 + 0.85, S.targetYaw));
@@ -358,7 +359,7 @@ function pollGamepad(dt) {
   const rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
   if (rx || ry) {
     const sm = S.aiming ? 0.62 : 1.0;
-    S.targetYaw   -= rx * 2.2 * S.mouseSens * sm * dt;
+    S.targetYaw -= rx * 2.2 * S.mouseSens * sm * dt;
     S.targetPitch -= ry * 1.7 * S.mouseSens * sm * dt;
     if (S.mgMounted) {
       S.targetYaw = Math.max(Math.PI / 2 - 0.85, Math.min(Math.PI / 2 + 0.85, S.targetYaw));
@@ -420,6 +421,20 @@ function startCinematic(type, onDone) {
   S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false;
   S.vmRes.vm.visible = false;
   S.playerAvatar.visible = false;
+  const vid = $('cineVideo');
+  const videoUrl = S.manifestLock?.videos?.[type];
+  if (vid) {
+    if (videoUrl) {
+      vid.src = videoUrl;
+      vid.style.display = 'block';
+      vid.currentTime = 0;
+      vid.play().catch(() => { });
+    } else {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.style.display = 'none';
+    }
+  }
   if ($('hud')) $('hud').style.display = 'none';
   if ($('cinema')) $('cinema').style.display = 'block';
   if (document.pointerLockElement) document.exitPointerLock();
@@ -431,6 +446,12 @@ function endCinematic() {
   if (!S.cinematic) return;
   const done = S.cinematic.onDone;
   S.cinematic = null;
+  const vid = $('cineVideo');
+  if (vid) {
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.style.display = 'none';
+  }
   if ($('cinema')) $('cinema').style.display = 'none';
   S.vmRes.vm.visible = !S.thirdPerson && !S.mgMounted;
   S.playerAvatar.visible = S.alive && S.thirdPerson && !S.mgMounted;
@@ -466,7 +487,7 @@ function updateCinematic(dt) {
     active.fromLook[2] + (active.toLook[2] - active.fromLook[2]) * s
   );
   if ($('cineTag')) $('cineTag').textContent = active.tag;
-  if ($('cineZh'))  $('cineZh').textContent  = active.zh;
+  if ($('cineZh')) $('cineZh').textContent = active.zh;
   if ($('cineSub')) $('cineSub').textContent = active.sub;
   if (active.events) {
     active.events.forEach((ev, idx) => {
@@ -505,22 +526,41 @@ function clearActiveEntities() {
   clearLootDrops();
 }
 
+function transitionToChapter(nextIdx) {
+  const m = CAMPAIGN_MISSIONS[nextIdx];
+  if (!m) return;
+  clearActiveEntities();
+  activateTheater(m.theater);
+  setChapterAtmosphere(nextIdx);
+  S.alive = false; S.paused = false;
+  const startNext = () => {
+    S.alive = true; S.paused = false;
+    if ($('hud')) $('hud').style.display = 'block';
+    syncTouchControlsVisibility();
+    lockPointer();
+    updateLockHint();
+    startWave(nextIdx);
+    updateHUD();
+  };
+  startCinematic('ch' + nextIdx, () => showTacticalBriefing(nextIdx, startNext));
+}
+
 function startWave(n) {
   clearActiveEntities();
   const diff = DIFFS[S.diffKey] || DIFFS.normal;
-  const ch = S.gameMode === 'survival' ? (n % 4) : Math.min(7, n);
+  const ch = S.gameMode === 'survival' ? (n % 4) : Math.min(9, n);
   S.wave = n;
-  S.waveInitialCount = (S.gameMode === 'survival') ? (5 + n * 2) : (ch < 4 ? (WAVES[ch] || 10) : 6);
-  S.toSpawn = S.waveInitialCount;
+  S.waveInitialCount = (S.gameMode === 'survival') ? (5 + n * 2) : 6;
+  S.toSpawn = (S.gameMode === 'survival') ? S.waveInitialCount : 0;
   S.spawnTimer = 0.6;
   S.midWaveRadioSent = false;
-  S.rainActive = (ch === 2 || ch === 6);
+  S.rainActive = (ch === 2 || ch === 8);
   if (S.rainPoints) S.rainPoints.visible = (S.rainActive && S.gfxLevel !== 'low');
   setChapterAtmosphere(ch);
 
   if ($('modeLabel')) $('modeLabel').textContent = (S.gameMode === 'survival') ? 'Oleada' : 'Capítulo';
   if ($('wave')) $('wave').textContent = (n + 1);
-  if ($('waveTotal')) $('waveTotal').textContent = (S.gameMode === 'survival') ? '' : ' / 8';
+  if ($('waveTotal')) $('waveTotal').textContent = (S.gameMode === 'survival') ? '' : ' / 10';
 
   if (S.gameMode === 'survival') {
     if (S.currentTheater !== 'bridge') activateTheater('bridge');
@@ -540,6 +580,10 @@ function startWave(n) {
     if ((n + 1) % 4 === 0) spawnTankette();
     renderObjectiveHud();
   } else {
+    if (ch > 0 && S.records.lastChapter < ch) {
+      S.records.lastChapter = ch;
+      saveRecords();
+    }
     startStoryMission(ch);
     if (ch === 2) {
       setDefenderPos(S.defenders[1], 14, -1.2);
@@ -548,7 +592,6 @@ function startWave(n) {
     if ($('chapterTitle')) $('chapterTitle').textContent = CHAPTER_TITLES[ch] || CHAPTER_TITLES[0];
     showWaveBanner(WAVE_BANNERS[ch][0], WAVE_BANNERS[ch][1]);
     showRadio(WAVE_RADIOS[ch][0], WAVE_RADIOS[ch][1], 6.0);
-    if (n === 3) spawnTankette();
   }
   playWaveHorn();
   updateHUD();
@@ -663,12 +706,49 @@ export function beginGame(skipCine = false) {
     updateHUD();
   };
 
-  if (skipCine || S.gameMode === 'survival' || firstWave > 0) {
+  if (skipCine || S.gameMode === 'survival') {
     launchCombat();
+  } else if (firstWave > 0) {
+    const fm = CAMPAIGN_MISSIONS[firstWave];
+    if (fm) activateTheater(fm.theater);
+    setChapterAtmosphere(firstWave);
+    S.alive = false; S.paused = false;
+    startCinematic('ch' + firstWave, () => showTacticalBriefing(firstWave, launchCombat));
   } else {
     S.alive = false; S.paused = false;
     startCinematic('intro', () => showTacticalBriefing(0, launchCombat));
   }
+}
+
+export function retryCurrentWave() {
+  if (S.gameMode === 'campaign') {
+    S.startChapter = Math.max(0, Math.min(9, S.wave || 0));
+  }
+  beginGame(true);
+}
+
+export function returnToMenu() {
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  cleanupTransientCombat();
+  S.alive = false; S.paused = false; S.cinematic = null; S.tacticalBrief = null;
+  S.shopOpen = false; S.squadWheelOpen = false; S.inventoryOpen = false; S.mgMounted = false;
+  S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.aiming = false;
+  S.rainActive = false; if (S.rainPoints) S.rainPoints.visible = false;
+  if (S.flareObj) S.flareObj.visible = false; if (S.flareLight) S.flareLight.intensity = 0;
+  S.playerAvatar.visible = false;
+  S.vmRes.vm.visible = false;
+  ['hud', 'cinema'].forEach(id => { if ($(id)) $(id).style.display = 'none'; });
+  ['pause', 'gameover', 'outro', 'tacticalMapOverlay', 'shopModal', 'codex'].forEach(id => { if ($(id)) $(id).classList.add('hidden'); });
+  if ($('squadWheel')) $('squadWheel').classList.remove('open');
+  if ($('mgHeatWrap')) $('mgHeatWrap').classList.add('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+  activateTheater('bridge');
+  setChapterAtmosphere(0);
+  updateRecordBanner();
+  renderAllMedals();
+  if ($('intro')) $('intro').classList.remove('hidden');
+  syncTouchControlsVisibility();
+  updateLockHint();
 }
 
 export function pauseGame() {
@@ -733,7 +813,7 @@ function victory() {
   clearDamageNumbers();
   S.rainActive = false; if (S.rainPoints) S.rainPoints.visible = false;
   if (S.flareObj) S.flareObj.visible = false; if (S.flareLight) S.flareLight.intensity = 0;
-  unlockMedal('wanping_hero');
+  unlockMedal('china_liberated');
   startCinematic('outro', showOutroCard);
 }
 
@@ -970,128 +1050,124 @@ function animate() {
         S.playerAvatar.visible = false;
       }
     }
-  }
 
-  if (!S.paused && S.cameraShake > 0) {
-    S.cameraShake = Math.max(0, S.cameraShake - dt * 1.4);
-    S.camera.position.x += (Math.random() - 0.5) * S.cameraShake * 0.35;
-    S.camera.position.y += (Math.random() - 0.5) * S.cameraShake * 0.35;
-    S.camera.position.z += (Math.random() - 0.5) * S.cameraShake * 0.35;
-  }
-
-  const adsFov = S.thirdPerson ? WEAPONS[S.current].adsThirdFov : WEAPONS[S.current].adsFov;
-  const targetFov = (!S.cinematic && S.alive && S.aiming && (!WEAPONS[S.current].melee || S.mgMounted) && S.reloadTimer <= 0) ? (S.mgMounted ? 56 : adsFov) : 74;
-  if (Math.abs(S.camera.fov - targetFov) > 0.05) {
-    S.camera.fov += (targetFov - S.camera.fov) * Math.min(1, dt * 12);
-    S.camera.updateProjectionMatrix();
-  }
-
-  const isMoving = activePlay && !S.mgMounted && (S.keys['KeyW'] || S.keys['KeyS'] || S.keys['KeyA'] || S.keys['KeyD'] || Math.abs(S.touchMove.x) > 0.15 || Math.abs(S.touchMove.y) > 0.15);
-  if (!S.paused && !S.inventoryOpen) {
-    const wDt = Math.min(rawDt, 0.25);
-    if (S.fireTimer > 0) S.fireTimer -= wDt;
-    if (S.flashTimer > 0) {
-      S.flashTimer -= wDt;
-      if (S.flashTimer <= 0) {
-        for (const f of Object.values(S.vmRes.flashes)) f.visible = false;
-        if (S.mgFlash) S.mgFlash.visible = false;
-        S.avatarFlash.visible = false;
-      }
-    }
-    if (S.reloadTimer > 0) {
-      S.reloadTimer -= wDt * (S.boostTimer > 0 ? 1.35 : 1.0);
-      if (S.reloadTimer <= 0) {
-        const w = WEAPONS[S.current];
-        const need = w.clip - w.ammo, give = Math.min(need, w.reserve);
-        w.ammo += give; w.reserve -= give; updateHUD();
-      }
-    }
-    updateCrosshair(dt, isMoving);
-    updatePools(dt);
-    updateWeapons(dt);
-    S.recoil *= Math.pow(0.001, dt);
-    if (S.meleeSwing > 0) S.meleeSwing = Math.max(0, S.meleeSwing - dt * 3.2);
-  }
-  updateLockHint();
-
-  const swingAng = Math.sin(S.meleeSwing * Math.PI);
-  S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15, -0.12 - swingAng * 0.8, -0.25 + swingAng * 0.5);
-  const targetVmX = (S.aiming && !WEAPONS[S.current].melee && S.reloadTimer <= 0) ? -0.22 : 0;
-  S.vmRes.vm.position.x += (targetVmX - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
-  S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14;
-  S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) - (S.reloadTimer > 0 ? 0.08 : 0);
-  S.vmRes.vm.rotation.x = S.reloadTimer > 0 ? -0.35 : 0;
-
-  if (activePlay) {
-    if (S.rainActive) {
-      S.lightningTimer -= dt;
-      if (S.lightningTimer <= 0) {
-        S.lightningTimer = 7 + Math.random() * 9;
-        S.moonLight.intensity = S.baseMoonInt + 3.8;
-        setTimeout(() => { if (S.alive && !S.paused) noiseBurst(0.65, 0.32, 180); }, 240 + Math.random() * 320);
-      } else if (S.moonLight.intensity > S.baseMoonInt) {
-        S.moonLight.intensity = Math.max(S.baseMoonInt, S.moonLight.intensity - dt * 11);
-      }
-    } else if (S.moonLight.intensity !== S.baseMoonInt) {
-      S.moonLight.intensity = S.baseMoonInt;
+    if (!S.paused && S.cameraShake > 0) {
+      S.cameraShake = Math.max(0, S.cameraShake - dt * 1.4);
+      S.camera.position.x += (Math.random() - 0.5) * S.cameraShake * 0.35;
+      S.camera.position.y += (Math.random() - 0.5) * S.cameraShake * 0.35;
+      S.camera.position.z += (Math.random() - 0.5) * S.cameraShake * 0.35;
     }
 
-    if (S.gameMode === 'survival' || S.wave >= 1) {
-      S.flareTimer -= dt;
-      if (S.flareTimer <= 0) {
-        S.flareTimer = 15 + Math.random() * 10;
-        S.flareLife = 12.0;
-        if (S.flareObj) {
-          S.flareObj.visible = true;
-          S.flareObj.position.set(-22 + Math.random() * 36, 26, (Math.random() - 0.5) * 10);
-          if (S.flareLight) S.flareLight.position.copy(S.flareObj.position);
+    const adsFov = S.thirdPerson ? WEAPONS[S.current].adsThirdFov : WEAPONS[S.current].adsFov;
+    const targetFov = (!S.cinematic && S.alive && S.aiming && (!WEAPONS[S.current].melee || S.mgMounted) && S.reloadTimer <= 0) ? (S.mgMounted ? 56 : adsFov) : 74;
+    if (Math.abs(S.camera.fov - targetFov) > 0.05) {
+      S.camera.fov += (targetFov - S.camera.fov) * Math.min(1, dt * 12);
+      S.camera.updateProjectionMatrix();
+    }
+
+    const isMoving = activePlay && !S.mgMounted && (S.keys['KeyW'] || S.keys['KeyS'] || S.keys['KeyA'] || S.keys['KeyD'] || Math.abs(S.touchMove.x) > 0.15 || Math.abs(S.touchMove.y) > 0.15);
+    if (!S.paused && !S.inventoryOpen) {
+      const wDt = Math.min(rawDt, 0.25);
+      if (S.fireTimer > 0) S.fireTimer -= wDt;
+      if (S.flashTimer > 0) {
+        S.flashTimer -= wDt;
+        if (S.flashTimer <= 0) {
+          for (const f of Object.values(S.vmRes.flashes)) f.visible = false;
+          if (S.mgFlash) S.mgFlash.visible = false;
+          S.avatarFlash.visible = false;
         }
       }
-    }
-    if (S.flareLife > 0 && S.flareObj && S.flareLight) {
-      S.flareLife -= dt;
-      S.flareObj.position.y -= dt * 1.15;
-      S.flareLight.position.copy(S.flareObj.position);
-      const fFrac = Math.min(1, S.flareLife / 2.2);
-      S.flareLight.intensity = fFrac * (48 + Math.sin(t * 19) * 6);
-      if (S.flareLife <= 0) { S.flareObj.visible = false; S.flareLight.intensity = 0; }
-    }
-
-    if (S.gameMode === 'survival' || S.wave >= 1) {
-      S.artilleryTimer -= dt;
-      if (S.artilleryTimer <= 0) {
-        S.artilleryTimer = 8 + Math.random() * 5;
-        spawnArtilleryBlast(-45 + Math.random() * 55, 1.5, (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 11));
+      if (S.reloadTimer > 0) {
+        S.reloadTimer -= wDt * (S.boostTimer > 0 ? 1.35 : 1.0);
+        if (S.reloadTimer <= 0) {
+          const w = WEAPONS[S.current];
+          const need = w.clip - w.ammo, give = Math.min(need, w.reserve);
+          w.ammo += give; w.reserve -= give; updateHUD();
+        }
       }
+      updateCrosshair(dt, isMoving);
+      updatePools(dt);
+      updateWeapons(dt);
+      S.recoil *= Math.pow(0.001, dt);
+      if (S.meleeSwing > 0) S.meleeSwing = Math.max(0, S.meleeSwing - dt * 3.2);
     }
+    updateLockHint();
 
-    updateEnemies(dt, t);
-    updateStory(dt, t);
+    const swingAng = Math.sin(S.meleeSwing * Math.PI);
+    S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15, -0.12 - swingAng * 0.8, -0.25 + swingAng * 0.5);
+    const targetVmX = (S.aiming && !WEAPONS[S.current].melee && S.reloadTimer <= 0) ? -0.22 : 0;
+    S.vmRes.vm.position.x += (targetVmX - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
+    S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14;
+    S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) - (S.reloadTimer > 0 ? 0.08 : 0);
+    S.vmRes.vm.rotation.x = S.reloadTimer > 0 ? -0.35 : 0;
 
-    const rem = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
-    const chIdx = S.gameMode === 'survival' ? (S.wave % 4) : Math.min(7, S.wave);
-    if (!S.midWaveRadioSent && rem > 0 && rem <= Math.ceil(S.waveInitialCount / 2)) {
-      S.midWaveRadioSent = true;
-      showRadio(MID_WAVE_RADIOS[chIdx][0], MID_WAVE_RADIOS[chIdx][1], 6.0);
-      if (S.storyMission && !S.storyMission.phases && S.storyMission.storyMid) {
-        showStorySubtitle(S.storyMission.storyMid[0], S.storyMission.storyMid[1], 6.5);
+    if (activePlay) {
+      if (S.rainActive) {
+        S.lightningTimer -= dt;
+        if (S.lightningTimer <= 0) {
+          S.lightningTimer = 7 + Math.random() * 9;
+          S.moonLight.intensity = S.baseMoonInt + 3.8;
+          setTimeout(() => { if (S.alive && !S.paused) noiseBurst(0.65, 0.32, 180); }, 240 + Math.random() * 320);
+        } else if (S.moonLight.intensity > S.baseMoonInt) {
+          S.moonLight.intensity = Math.max(S.baseMoonInt, S.moonLight.intensity - dt * 11);
+        }
+      } else if (S.moonLight.intensity !== S.baseMoonInt) {
+        S.moonLight.intensity = S.baseMoonInt;
       }
-    }
-    if (S.toSpawn > 0) {
-      S.spawnTimer -= dt;
-      if (S.spawnTimer <= 0) {
-        spawnEnemy(); S.toSpawn--;
-        S.spawnTimer = S.gameMode === 'survival' ? Math.max(0.55, 1.1 - S.wave * 0.04) : 1.1;
-        updateHUD();
+
+      if (S.gameMode === 'survival' || S.wave >= 1) {
+        S.flareTimer -= dt;
+        if (S.flareTimer <= 0) {
+          S.flareTimer = 15 + Math.random() * 10;
+          S.flareLife = 12.0;
+          if (S.flareObj) {
+            S.flareObj.visible = true;
+            S.flareObj.position.set(-22 + Math.random() * 36, 26, (Math.random() - 0.5) * 10);
+            if (S.flareLight) S.flareLight.position.copy(S.flareObj.position);
+          }
+        }
       }
-    } else if (S.enemies.length === 0 && (!S.tankette || S.tankette.userData.dead) && !S.cinematic) {
-      if (S.gameMode === 'survival') {
-        openShop(() => startWave(S.wave + 1));
-      } else if (S.wave < 4) {
-        if (S.wave === 0) startCinematic('wave2', () => showTacticalBriefing(1, () => startWave(1)));
-        else if (S.wave === 1) startCinematic('wave3', () => showTacticalBriefing(2, () => startWave(2)));
-        else if (S.wave === 2) startCinematic('wave4', () => showTacticalBriefing(3, () => startWave(3)));
-        else { unlockMedal('wanping_hero'); showTacticalBriefing(4, () => startWave(4)); }
+      if (S.flareLife > 0 && S.flareObj && S.flareLight) {
+        S.flareLife -= dt;
+        S.flareObj.position.y -= dt * 1.15;
+        S.flareLight.position.copy(S.flareObj.position);
+        const fFrac = Math.min(1, S.flareLife / 2.2);
+        S.flareLight.intensity = fFrac * (48 + Math.sin(t * 19) * 6);
+        if (S.flareLife <= 0) { S.flareObj.visible = false; S.flareLight.intensity = 0; }
+      }
+
+      const isFinalFlag = S.storyMission?.phases?.[S.storyPhase]?.type === 'raise_flag';
+      if ((S.gameMode === 'survival' || S.wave >= 1) && !isFinalFlag) {
+        S.artilleryTimer -= dt;
+        if (S.artilleryTimer <= 0) {
+          S.artilleryTimer = 8 + Math.random() * 5;
+          spawnArtilleryBlast(-45 + Math.random() * 55, 1.5, (Math.random() < 0.5 ? -1 : 1) * (7 + Math.random() * 11));
+        }
+      }
+
+      updateEnemies(dt, t);
+      updateStory(dt, t);
+
+      const rem = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
+      const chIdx = S.gameMode === 'survival' ? (S.wave % 4) : Math.min(9, S.wave);
+      if (!S.midWaveRadioSent && rem > 0 && rem <= Math.ceil(S.waveInitialCount / 2)) {
+        S.midWaveRadioSent = true;
+        showRadio(MID_WAVE_RADIOS[chIdx][0], MID_WAVE_RADIOS[chIdx][1], 6.0);
+        if (S.storyMission && !S.storyMission.phases && S.storyMission.storyMid) {
+          showStorySubtitle(S.storyMission.storyMid[0], S.storyMission.storyMid[1], 6.5);
+        }
+      }
+      if (S.toSpawn > 0) {
+        S.spawnTimer -= dt;
+        if (S.spawnTimer <= 0) {
+          spawnEnemy(); S.toSpawn--;
+          S.spawnTimer = S.gameMode === 'survival' ? Math.max(0.55, 1.1 - S.wave * 0.04) : 1.1;
+          updateHUD();
+        }
+      } else if (S.enemies.length === 0 && (!S.tankette || S.tankette.userData.dead) && !S.cinematic) {
+        if (S.gameMode === 'survival') {
+          openShop(() => startWave(S.wave + 1));
+        }
       }
     }
   }
@@ -1130,55 +1206,18 @@ window.__capture = () => {
   x.textBaseline = 'top';
   x.fillStyle = 'rgba(0,0,0,0.42)'; x.fillRect(0, 0, w, 108);
   x.font = 'bold 28px "Microsoft YaHei", sans-serif'; x.fillStyle = '#e8c87a';
-  x.fillText('卢沟桥 · 七七事变', 26, 18);
+  x.fillText('卢沟桥 · 七七事变 · 1937–1945', 26, 18);
   x.font = '12px sans-serif'; x.fillStyle = '#b9b4a6';
-  x.fillText('PUENTE DE MARCO POLO — 7 JULIO 1937', 26, 56);
+  x.fillText(($('chapterTitle')?.textContent || 'GUERRA DE RESISTENCIA CHINA (1937–1945)').toUpperCase(), 26, 56);
   x.font = '13px sans-serif'; x.fillStyle = '#d8d2c4';
-  x.fillText('OBJETIVO: contener el asalto japonés · ' + ($('modeLabel')?.textContent || '') + ' ' + ($('wave')?.textContent || '') + ($('waveTotal')?.textContent || '') + ' · ' + S.stats.score + ' pts', 26, 82);
+  const objText = S.storyObjectiveText || 'Contener el asalto japonés';
+  x.fillText('OBJETIVO: ' + objText + ' · ' + ($('modeLabel')?.textContent || '') + ' ' + ($('wave')?.textContent || '') + ($('waveTotal')?.textContent || '') + ' · ' + S.stats.score + ' pts', 26, 82);
   x.fillStyle = '#b9b4a6'; x.font = '11px sans-serif'; x.fillText('BLINDAJE / SALUD', 28, h - 54);
   x.fillStyle = '#101a20'; x.fillRect(28, h - 40, 220, 6);
   x.fillStyle = '#56d8ff'; x.fillRect(28, h - 40, 220 * (S.player.armor / 50), 6);
   x.fillStyle = '#1a1a18'; x.fillRect(28, h - 30, 220, 10);
   x.fillStyle = '#d5a23c'; x.fillRect(28, h - 30, 220 * (S.player.hp / 100), 10);
   return c.toDataURL('image/png');
-};
-
-window.__state = () => {
-  const cs = getCrosshairState();
-  const tu = S.tankette ? S.tankette.userData : null;
-  return {
-    alive: S.alive, paused: S.paused, hp: Math.round(S.player.hp), armor: Math.round(S.player.armor),
-    wave: S.wave, gameMode: S.gameMode, diffKey: S.diffKey, gfxLevel: S.gfxLevel, drsScale: +S.drsScale.toFixed(2),
-    ammo: WEAPONS[S.current].ammo, reserve: WEAPONS[S.current].reserve, currentWeapon: S.current,
-    mp18Owned: S.mp18Owned, mp18Tier: S.mp18Tier,
-    grenades: S.grenades, molotovs: S.molotovs, bandages: S.bandages, mortarStrikes: S.mortarStrikes,
-    molotovZones: S.molotovZones.length, alliedMortars: S.alliedMortars.length,
-    enemyGrenades: S.enemyGrenades.length, enemyMortars: S.enemyMortars.length,
-    mgMounted: S.mgMounted, score: S.stats.score,
-    enemies: S.enemies.filter(e => !e.userData.dead).length,
-    tanketteHp: tu ? tu.hp : 0,
-    tanketteParts: tu ? { tracksBroken: tu.tracksBroken, visorBroken: tu.visorBroken, turretBroken: tu.turretBroken } : null,
-    squadOrder: S.squadOrder, squadWheelOpen: S.squadWheelOpen, shopOpen: S.shopOpen,
-    inventoryOpen: S.inventoryOpen, inventory: { ...S.inventory }, inventoryUsedSlots: getInventoryUsedSlots(),
-    lootDrops: S.lootDrops.length, boostTimer: +S.boostTimer.toFixed(2),
-    theater: S.currentTheater, storyPhase: S.storyPhase, storyProgress: S.storyProgress,
-    plantedBombs: S.plantedBombs.length, storyTargetsLeft: S.storyTargets.filter(t => !t.destroyed).length,
-    storyWaypoint: S.storyWaypoint, storyFlagRaised: S.storyFlagRaised, shellshock: +(S.shellshockT || 0).toFixed(2),
-    tacticalBrief: !!S.tacticalBrief,
-    medals: [...(S.records.medals || [])],
-    sandbagsIntact: S.sandbagClusters.filter(c => !c.broken).length,
-    barrelsIntact: S.explosiveBarrels.filter(b => !b.exploded).length,
-    rainActive: S.rainActive, frames: S.frameCount, toSpawn: S.toSpawn, crouching: S.crouching, aiming: S.aiming,
-    thirdPerson: S.thirdPerson, pos: S.player.pos.toArray().map(v => +v.toFixed(2)),
-    onGround: S.player.onGround, feetY: +S.player.feetY.toFixed(3), velY: +S.player.velY.toFixed(2),
-    yaw: +S.yaw.toFixed(4), pitch: +S.pitch.toFixed(4),
-    streak: S.streakCount, streakTimer: +S.streakTimer.toFixed(2),
-    crosshairGap: cs.gap, crosshairBloom: cs.bloom, damageNumbers: cs.dmgCount,
-    killfeedCount: $('killfeed') ? $('killfeed').children.length : 0,
-    pointerLocked: document.pointerLockElement === S.renderer.domElement,
-    cinematic: S.cinematic ? S.cinematic.type : null,
-    stats: { ...S.stats }
-  };
 };
 
 window.__demo = {
@@ -1238,28 +1277,43 @@ function boot() {
   applyGraphics(S.gfxLevel);
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const modelKeys = Object.keys(MODEL_URLS);
-  const total = modelKeys.length;
-  let loaded = 0;
-  if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (0/${total})…`;
-  Promise.all(modelKeys.map(n =>
-    loader.loadAsync(MODEL_URLS[n])
-      .then(g => { S.ASSETS[n] = g.scene; })
-      .catch(e => console.warn('Modelo no cargado:', n, e))
-      .finally(() => {
-        loaded++;
-        if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (${loaded}/${total})…`;
-        if ($('loadBar')) $('loadBar').style.width = Math.round(loaded * 100 / total) + '%';
-      })
-  )).then(() => {
-    applyWorldModels();
-    applyWeaponModels();
-    applySquadModels();
-    applyGraphics(S.gfxLevel);
-    renderAllMedals();
-    if ($('loading')) $('loading').classList.add('hidden');
-    if ($('intro')) $('intro').classList.remove('hidden');
-  });
+
+  fetch('./assets/gflow/manifest.lock.json')
+    .then(r => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .then(manifest => {
+      S.manifestLock = manifest || {};
+      const urls = { ...MODEL_URLS };
+      if (manifest && manifest.models) {
+        for (const [k, v] of Object.entries(manifest.models)) {
+          if (v) urls[k] = v;
+        }
+      }
+      const modelKeys = Object.keys(urls);
+      const total = modelKeys.length;
+      let loaded = 0;
+      if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (0/${total})…`;
+      return Promise.all(modelKeys.map(n =>
+        loader.loadAsync(urls[n])
+          .then(g => { S.ASSETS[n] = g.scene; })
+          .catch(e => console.warn('Modelo no cargado:', n, e))
+          .finally(() => {
+            loaded++;
+            if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (${loaded}/${total})…`;
+            if ($('loadBar')) $('loadBar').style.width = Math.round(loaded * 100 / total) + '%';
+          })
+      ));
+    })
+    .then(() => {
+      applyWorldModels();
+      applyWeaponModels();
+      applySquadModels();
+      applyGraphics(S.gfxLevel);
+      renderAllMedals();
+      updateRecordBanner();
+      if ($('loading')) $('loading').classList.add('hidden');
+      if ($('intro')) $('intro').classList.remove('hidden');
+    });
 }
 boot();
 
@@ -1280,7 +1334,7 @@ bindPillGroup('modePills', 'mode', val => {
   if ($('chapterPickRow')) $('chapterPickRow').classList.toggle('hidden', S.gameMode !== 'campaign');
   updateRecordBanner();
 });
-bindPillGroup('chapterPills', 'ch', val => { S.startChapter = Math.max(0, Math.min(7, parseInt(val, 10) || 0)); });
+bindPillGroup('chapterPills', 'ch', val => { S.startChapter = Math.max(0, Math.min(9, parseInt(val, 10) || 0)); });
 bindPillGroup('diffPills', 'diff', val => { if (DIFFS[val]) S.diffKey = val; });
 bindPillGroup('gfxPills', 'gfx', val => { applyGraphics(val); });
 
@@ -1292,6 +1346,19 @@ if ($('squadButtons')) {
 }
 
 $('startBtn')?.addEventListener('click', () => { initAudio(); beginGame(false); });
+$('continueCampaignBtn')?.addEventListener('click', () => {
+  initAudio();
+  S.gameMode = 'campaign';
+  S.startChapter = Math.max(0, Math.min(9, S.records.lastChapter || 0));
+  if ($('modePills')) {
+    $('modePills').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'campaign'));
+  }
+  if ($('chapterPickRow')) $('chapterPickRow').classList.remove('hidden');
+  if ($('chapterPills')) {
+    $('chapterPills').querySelectorAll('button').forEach(b => b.classList.toggle('active', parseInt(b.dataset.ch, 10) === S.startChapter));
+  }
+  beginGame(false);
+});
 $('skipIntroStartBtn')?.addEventListener('click', () => { initAudio(); beginGame(true); });
 $('cineSkip')?.addEventListener('click', () => { initAudio(); endCinematic(); });
 $('tacSkipBtn')?.addEventListener('click', () => { initAudio(); closeTacticalBriefing(); });
@@ -1300,9 +1367,12 @@ $('openCodexIntroBtn')?.addEventListener('click', () => $('codex')?.classList.re
 $('openCodexOutroBtn')?.addEventListener('click', () => $('codex')?.classList.remove('hidden'));
 $('closeCodexBtn')?.addEventListener('click', () => $('codex')?.classList.add('hidden'));
 $('resumeBtn')?.addEventListener('click', resumeGame);
-$('retryBtn')?.addEventListener('click', () => { initAudio(); beginGame(true); });
-$('againBtn')?.addEventListener('click', () => { initAudio(); beginGame(false); });
-$('pauseRestartBtn')?.addEventListener('click', () => { initAudio(); beginGame(true); });
+$('retryBtn')?.addEventListener('click', () => { initAudio(); retryCurrentWave(); });
+$('againBtn')?.addEventListener('click', () => { initAudio(); S.startChapter = 0; beginGame(false); });
+$('pauseRestartBtn')?.addEventListener('click', () => { initAudio(); retryCurrentWave(); });
+$('pauseMenuBtn')?.addEventListener('click', returnToMenu);
+$('gameoverMenuBtn')?.addEventListener('click', returnToMenu);
+$('outroMenuBtn')?.addEventListener('click', returnToMenu);
 $('muteBtn')?.addEventListener('click', toggleMute);
 
 $('fpsBtn')?.addEventListener('click', () => {
