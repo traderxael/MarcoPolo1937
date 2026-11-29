@@ -836,8 +836,17 @@ export function retryCurrentWave() {
   beginGame(true);
 }
 
+function focusMainMenu() {
+  requestAnimationFrame(() => {
+    const target = $('startBtn') && !$('startBtn').disabled ? $('startBtn') : $('intro');
+    target?.focus();
+  });
+}
+
 export function returnToMenu() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  const openDialog = document.querySelector('dialog[open]');
+  openDialog?.addEventListener('close', focusMainMenu, { once: true });
   cleanupTransientCombat();
   S.alive = false; S.paused = false; S.cinematic = null; S.tacticalBrief = null;
   S.shopOpen = false; S.squadWheelOpen = false; S.inventoryOpen = false; S.mgMounted = false;
@@ -855,10 +864,7 @@ export function returnToMenu() {
   updateRecordBanner();
   renderAllMedals();
   if ($('intro')) $('intro').classList.remove('hidden');
-  requestAnimationFrame(() => {
-    const target = $('startBtn') && !$('startBtn').disabled ? $('startBtn') : $('intro');
-    target?.focus();
-  });
+  focusMainMenu();
   syncTouchControlsVisibility();
   updateLockHint();
 }

@@ -223,6 +223,14 @@ def run_smoke() -> int:
                     polling=100,
                     timeout=5000,
                 )
+                try:
+                    page.wait_for_function(
+                        "() => ['intro', 'startBtn'].includes(document.activeElement?.id)",
+                        polling=50,
+                        timeout=2000,
+                    )
+                except Exception:
+                    pass
                 menu_focus = page.evaluate("() => document.activeElement?.id || document.activeElement?.tagName")
                 report["menu_focus_after_return"] = menu_focus
                 if menu_focus not in {"intro", "startBtn"}:
