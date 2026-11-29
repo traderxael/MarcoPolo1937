@@ -39,8 +39,16 @@ try {
     if (Test-Path "models\_originales\soldado_japones_tirador_tpose.glb") {
       & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_japones_tirador_tpose.glb --output models/soldado_japones_tirador_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
     }
-    if (Test-Path "models\_originales\soldado_chino_tpose.glb") {
+    if (Test-Path "models\_originales\soldado_chino_29ej_tpose.glb") {
+      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_29ej_tpose.glb --output models/soldado_chino_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
+    } elseif (Test-Path "models\_originales\soldado_chino_tpose.glb") {
       & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_tpose.glb --output models/soldado_chino_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
+    }
+    if (Test-Path "models\_originales\soldado_chino_m35_tpose.glb") {
+      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_m35_tpose.glb --output models/soldado_chino_m35_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
+    }
+    if (Test-Path "models\_originales\soldado_chino_8route_tpose.glb") {
+      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_8route_tpose.glb --output models/soldado_chino_8route_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
     }
     & $BlenderExe --background --python tools/blender/bake_wanping_collapse.py -- --output assets/gflow/scenes/wanping_collapse.glb
   }

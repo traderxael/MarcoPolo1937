@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DECK_TOP, DIFFS, WEAPONS } from './config.js';
+import { DECK_TOP, DIFFS, WEAPONS, getChineseUnitForTheater } from './config.js';
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, damageSandbagCluster, fitModel, makeLiving, mat } from './world.js';
 import {
@@ -141,7 +141,17 @@ function buildFirstPersonArms() {
   arms.add(rightArm, leftArm);
   arms.userData.rightArm = rightArm;
   arms.userData.leftArm = leftArm;
+  arms.userData.sleeveMat = sleeveM;
+  arms.userData.cuffMat = cuffM;
   return arms;
+}
+
+export function updateArmsForUnit(theater = S.currentTheater, wave = S.wave) {
+  const arms = S.vmRes?.arms;
+  if (!arms?.userData?.sleeveMat) return;
+  const unit = getChineseUnitForTheater(theater, wave);
+  arms.userData.sleeveMat.color.setHex(unit.sleeveHex);
+  if (arms.userData.cuffMat) arms.userData.cuffMat.color.setHex(unit.cuffHex);
 }
 
 export function updateArmsPose(weaponKey) {
@@ -224,16 +234,20 @@ export function setupPlayerAvatarMesh() {
   S.avatarWeapons = null;
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
   if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
+  const unit = getChineseUnitForTheater(S.currentTheater, S.wave);
+  const srcModel = S.ASSETS[unit.assetKey] || S.ASSETS.chinese;
+  const srcAnims = S.ASSET_ANIMS[unit.assetKey] || S.ASSET_ANIMS.chinese;
+  updateArmsForUnit(S.currentTheater, S.wave);
   let chRigged = false, playerMesh = null;
-  if (S.ASSETS.chinese) {
-    chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
-    playerMesh = fitModel(S.ASSETS.chinese, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
+  if (srcModel) {
+    chRigged = hasRiggedAnimations(srcModel, srcAnims);
+    playerMesh = fitModel(srcModel, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: chRigged ? 0xffffff : 0x8c9274, noCastShadow: true, clothMicroNormal: true });
     S.playerAvatarBody.add(playerMesh);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
     sp.position.y = 0.82; sp.castShadow = true;
     S.playerAvatarBody.add(sp);
     if (chRigged) {
-      S.playerAnimCtrl = createAnimController(playerMesh, S.ASSET_ANIMS.chinese);
+      S.playerAnimCtrl = createAnimController(playerMesh, srcAnims);
     } else {
       S.playerLiving = makeLiving(playerMesh, { rimColor: 0x9ed2ff, rimInt: 0.34 });
     }
@@ -293,9 +307,13 @@ export function setupPlayerAvatarMesh() {
     S.avatarWeapons = { rifle: pRifle, pistol: pPistol, sword: pSword, mp18: pMp18 };
     syncAvatarWeapons();
 
-    const pRib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), redM);
-    if (attachToBone(playerMesh, 'Spine2', pRib, [0.06, 0.04, -0.19], [0, 0, -0.35])) {
-      pOff.userData.ribbonMesh = pRib;
+    if (unit.hasDadaoBack) {
+      const pScab = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.72, 0.024), mat(0x3a2618, 0.78));
+      attachToBone(playerMesh, 'Spine2', pScab, [0.02, 0.04, -0.17], [0, 0, -0.42]);
+      const pRib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), redM);
+      if (attachToBone(playerMesh, 'Spine2', pRib, [0.16, 0.24, -0.19], [0, 0, -0.35])) {
+        pOff.userData.ribbonMesh = pRib;
+      }
     }
   }
   S.playerGearRig.add(pOff);

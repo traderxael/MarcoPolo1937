@@ -20,7 +20,7 @@ import {
 import { applySquadModels, resetSquadPositions, setDefenderPos, setSquadAnchors, setSquadOrder, updateSquad } from './squad.js';
 import {
   applyPlayerDamage, applyWeaponModels, buildPlayerAvatar, buildViewModels, callAlliedMortar, detonateBarrel,
-  fireMG, shoot, spawnArtilleryBlast, startReload, switchWeapon, throwGrenade,
+  fireMG, setupPlayerAvatarMesh, shoot, spawnArtilleryBlast, startReload, switchWeapon, throwGrenade,
   throwMolotov, toggleMountMG, triggerParryOrHeavy, tryUseSupply, updateWeapons, useBandage
 } from './weapons.js';
 import {
@@ -61,6 +61,7 @@ Object.assign(S.hooks, {
   spawnEnemy,
   spawnTankette,
   activateTheater,
+  refreshChineseUnit: () => { setupPlayerAvatarMesh(); applySquadModels(); updateHUD(); },
   setSquadAnchors,
   startWave,
   transitionToChapter,
@@ -1492,7 +1493,9 @@ window.__demo = {
     enemy: (S.ASSET_ANIMS.enemy || []).map(c => c.name),
     enemy_officer: (S.ASSET_ANIMS.enemy_officer || []).map(c => c.name),
     enemy_sniper: (S.ASSET_ANIMS.enemy_sniper || []).map(c => c.name),
-    chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name)
+    chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name),
+    chinese_m35: (S.ASSET_ANIMS.chinese_m35 || []).map(c => c.name),
+    chinese_8route: (S.ASSET_ANIMS.chinese_8route || []).map(c => c.name)
   }),
   spawnShowcase: () => {
     window.__demo.clearEnemies();

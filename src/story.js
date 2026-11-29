@@ -365,6 +365,7 @@ export function startStoryMission(missionIdx) {
 
   const prevTheater = S.currentTheater;
   if (S.hooks.activateTheater) S.hooks.activateTheater(m.theater);
+  if (S.hooks.refreshChineseUnit) S.hooks.refreshChineseUnit();
   if ((prevTheater !== m.theater || !S.alive || m.spawnStart) && m.spawnStart) {
     S.player.pos.set(m.spawnStart[0], DECK_TOP + 1.64, m.spawnStart[1]);
     S.player.feetY = DECK_TOP; S.player.velY = 0; S.player.onGround = true;
@@ -374,6 +375,15 @@ export function startStoryMission(missionIdx) {
   if (S.hooks.setSquadAnchors) {
     const firstSquad = m.phases && m.phases[0] && m.phases[0].squad ? m.phases[0].squad : [[41, 3.5], [29, -2.1]];
     S.hooks.setSquadAnchors(firstSquad[0], firstSquad[1], m.theater === 'bridge');
+  }
+  // Historical environmental cues: dawn artillery barrage at Wanping (Ch 2) & heavy rain during Dadao counterattack (Ch 3)
+  if (missionIdx === 1) {
+    S.shellshockT = 1.6;
+    playShellshock();
+  }
+  if (missionIdx === 2 || missionIdx === 4 || missionIdx === 8) {
+    S.rainActive = true;
+    if (S.rainPoints) S.rainPoints.visible = true;
   }
 
   if (m.storyStart) showStorySubtitle(m.storyStart[0], m.storyStart[1], 7.0);

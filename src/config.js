@@ -12,6 +12,61 @@ export const MODEL_URLS = {
   gate: './models/torre_wanping.glb'
 };
 
+export const CHINESE_UNITS = {
+  nra29: {
+    id: 'nra29',
+    assetKey: 'chinese',
+    badge: '29.º EJÉRCITO · 37.ª DIV. · JUL 1937',
+    uniform: 'Guerrera gris-azul Zhongshan, casco Brodie M27, polainas y sable Dadao',
+    sleeveHex: 0x5c6773,
+    cuffHex: 0x48525c,
+    hasDadaoBack: true
+  },
+  route8: {
+    id: 'route8',
+    assetKey: 'chinese_8route',
+    badge: '8.º EJÉRCITO DE RUTA · 18GA (八路军)',
+    uniform: 'Uniforme gris-azul claro de algodón, gorra de campaña y brazalete 18GA',
+    sleeveHex: 0x677586,
+    cuffHex: 0x525e6e,
+    hasDadaoBack: false
+  },
+  centralM35: {
+    id: 'centralM35',
+    assetKey: 'chinese_m35',
+    badge: 'EJÉRCITO NACIONAL · DIVISIONES CENTRALES (M35)',
+    uniform: 'Uniforme caqui-ocre Zhongshan y casco de acero M35 con Sol Blanco',
+    sleeveHex: 0x7a6d49,
+    cuffHex: 0x615639,
+    hasDadaoBack: false
+  }
+};
+
+export function getChineseUnitForTheater(theater = 'bridge', wave = 0) {
+  if (theater === 'pingxingguan' || theater === 'shanxi_rail') {
+    return {
+      ...CHINESE_UNITS.route8,
+      badge: theater === 'pingxingguan'
+        ? '8.º EJÉRCITO DE RUTA · 115.ª DIV. · SEP 1937'
+        : '8.º EJÉRCITO DE RUTA · 105 REG. · AGO 1940'
+    };
+  }
+  if (theater === 'shanghai' || theater === 'taierzhuang' || theater === 'changsha' || theater === 'victory1945') {
+    const label = theater === 'shanghai'
+      ? '88.ª DIV. · 524.º REG. («800 HÉROES») · OCT 1937'
+      : theater === 'taierzhuang'
+        ? '5.ª ZONA DE GUERRA · TAI\'ERZHUANG · ABR 1938'
+        : theater === 'changsha'
+          ? '9.ª ZONA DE GUERRA · CHANGSHA · 1941–42'
+          : 'CONTRAOFENSIVA NACIONAL · HUNAN 1945';
+    return { ...CHINESE_UNITS.centralM35, badge: label };
+  }
+  const bridgeLabel = wave === 2
+    ? '29.º EJÉRCITO · ESCUADRÓN DADAO (大刀队) · 9 JUL 1937'
+    : '29.º EJÉRCITO · 219.º REG. · LUGOUQIAO · JUL 1937';
+  return { ...CHINESE_UNITS.nra29, badge: bridgeLabel };
+}
+
 export const DIFFS = {
   easy: { enemyDmg: 0.70, enemyHp: 0.85, supplyCd: 11, label: 'Recluta' },
   normal: { enemyDmg: 1.00, enemyHp: 1.00, supplyCd: 15, label: 'Soldado' },
@@ -297,23 +352,23 @@ export const TACTICAL_BRIEFINGS = [
 export const CAMPAIGN_MISSIONS = [
   {
     id: 0, theater: 'bridge', mapNodeIdx: 0, spawnStart: [34, 0],
-    storyStart: ['CRÓNICA · 7 JUL 1937', 'Estalla el Incidente de Lugouqiao. Mientras Japón exige registrar Wanping con el pretexto del soldado Shimura, el 29.º Ejército bloquea el puente.'],
-    storyMid: ['CRÓNICA · MEDIANOCHE', 'Shimura ya ha aparecido sano y salvo en su cuartel, pero el mando imperial utiliza el incidente para iniciar la invasión a gran escala.'],
+    storyStart: ['CRÓNICA · 7 JUL 1937 · 22:40', 'Durante maniobras nocturnas, el mayor japonés Ichiki Kiyonao alega la desaparición del soldado Shimura Kikujiro y exige registrar Wanping. El coronel Ji Xingwen (219.º Reg., 29.º Ejército) cierra el puente.'],
+    storyMid: ['CRÓNICA · 23:40 · EL PRETEXTO', 'Shimura regresó ileso a su compañía tras ~20 minutos, pero el mando del Ejército de Guarnición de China mantuvo el ultimátum y abrió fuego sobre Lugouqiao.'],
     phases: [
       {
-        id: 'lq_p1', type: 'clear_sector', label: 'Contener el primer asalto sobre la calzada', spawn: { count: 5, roles: ['rifleman', 'rifleman', 'charger', 'rifleman', 'rifleman'] }, squad: [[36, 3.2], [29, -2.1]],
-        intro: ['CORONEL JI XINGWEN (吉星文)', '¡Tropas niponas abren fuego contra Lugouqiao! ¡Defiendan cada losa del puente sin ceder un palmo!']
+        id: 'lq_p1', type: 'clear_sector', label: 'Rechazar la columna de Ichiki en la calzada', spawn: { count: 5, roles: ['rifleman', 'rifleman', 'charger', 'rifleman', 'rifleman'] }, squad: [[36, 3.2], [29, -2.1]],
+        intro: ['CORONEL JI XINGWEN (吉星文)', '¡El batallón de Ichiki abre fuego sin respetar las negociaciones! ¡29.º Ejército, defiendan cada losa de Lugouqiao!']
       },
       {
-        id: 'lq_p2', type: 'hold_timer', label: 'Mantener la línea de Wanping (16 s)', dur: 16, spawn: { count: 4, roles: ['rifleman', 'charger', 'rifleman', 'officer'] }, squad: [[32, 3.0], [26, -2.0]],
-        intro: ['INTELIGENCIA · 29.º EJÉRCITO', '¡El soldado Shimura ha vuelto sano a sus filas, pero siguen atacando! ¡Resistan en las barricadas hasta el relevo!']
+        id: 'lq_p2', type: 'hold_timer', label: 'Sostener las barricadas de Wanping (16 s)', dur: 16, spawn: { count: 4, roles: ['rifleman', 'charger', 'rifleman', 'officer'] }, squad: [[32, 3.0], [26, -2.0]],
+        intro: ['MAYOR JIN ZHENZHONG (金振中)', '¡Inteligencia confirma que Shimura ya volvió sano a sus filas, pero siguen atacando! ¡Aguanten la puerta oeste!']
       }
     ]
   },
   {
     id: 1, theater: 'bridge', mapNodeIdx: 0, spawnStart: [58, 1.5],
-    storyStart: ['CRÓNICA · 8 JUL 1937', 'Al amanecer los obuses golpean la muralla de Wanping. El mayor Jin Zhenzhong encabeza herido la defensa desde los parapetos superiores.'],
-    storyMid: ['CRÓNICA · ALMENAS DE WANPING', 'Pese a la superioridad artillera japonesa, los defensores conservan el paso e infligen duras bajas al alba.'],
+    storyStart: ['CRÓNICA · 8 JUL 1937 · 04:50', 'El coronel Renya Mutaguchi ordena el bombardeo con piezas Tipo 38 de 75 mm sobre Wanping. El mayor Jin Zhenzhong resulta herido dos veces, pero sigue dirigiendo el fuego.'],
+    storyMid: ['CRÓNICA · ALMENAS DE WANPING', 'Pese a la superioridad artillera japonesa, los defensores en uniforme gris-azul del 29.º Ejército conservan la cabeza de puente al alba.'],
     phases: [
       {
         id: 'wp_p1', type: 'reach_zone', label: 'Subir por la rampa a las almenas de Wanping', target: { id: 'wp_ramp', type: 'waypoint', x: 70.5, y: WANPING_TOP, z: 3.2, radius: 3.5, label: 'ALMENAS WANPING' },
@@ -368,8 +423,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 4, theater: 'pingxingguan', mapNodeIdx: 1, spawnStart: [44, 0],
-    storyStart: ['CRÓNICA · 25 SEP 1937 · PINGXINGGUAN', 'En el desfiladero montañoso de Shanxi, la 115.ª División tiende una emboscada histórica a una columna de suministros del Ejército Imperial.'],
-    storyMid: ['CRÓNICA · VICTORIA EN SHANXI', 'La destrucción del convoy en Pingxingguan demostró que el Frente Unido chino podía derrotar a las mejores divisiones invasoras.'],
+    storyStart: ['CRÓNICA · 25 SEP 1937 · PINGXINGGUAN (SHANXI)', 'Bajo lluvia helada, la 115.ª División del 8.º Ejército de Ruta (Lin Biao y Nie Rongzhen) embosca en la garganta de Qiaogou a la columna logística de la 5.ª División japonesa de Itagaki.'],
+    storyMid: ['CRÓNICA · VICTORIA EN SHANXI', 'Más de 100 camiones destruidos y cientos de bajas niponas: la primera victoria táctica del Frente Unido chino rompe el aura de invencibilidad invasora.'],
     phases: [
       {
         id: 'px_p1', type: 'clear_sector', label: 'Emboscar la vanguardia japonesa en el desfiladero', spawn: { count: 6, roles: ['rifleman', 'charger', 'rifleman', 'grenadier', 'charger', 'officer'] }, squad: [[36, 4.5], [32, -4.5]],
@@ -393,8 +448,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 5, theater: 'shanghai', mapNodeIdx: 2, spawnStart: [46, 0],
-    storyStart: ['CRÓNICA · OCT 1937 · SHANGHÁI', 'El ejército japonés desembarca en Shanghái creyendo conquistar China en tres meses. Desde el Almacén Sihang, los 800 Héroes resisten ante los ojos del mundo.'],
-    storyMid: ['CRÓNICA · ALMACÉN SIHANG', 'Cuatro días de defensa heroica dieron tiempo vital para evacuar fábricas, escuelas y ejércitos hacia el interior de China.'],
+    storyStart: ['CRÓNICA · 26–30 OCT 1937 · ALMACÉN SIHANG (SHANGHÁI)', 'Equipados con cascos M35, unos 420 soldados del 524.º Reg. de la 88.ª División —los «800 Héroes» de Xie Jinyuan— resisten frente al río Suzhou para cubrir la retirada de Shanghái.'],
+    storyMid: ['CRÓNICA · LA BANDERA DE YANG HUIMIN', 'La noche del 28 de octubre la joven guía Yang Huimin cruzó a nado el río Suzhou llevando la bandera nacional, izada al alba sobre Sihang ante miles de civiles.'],
     phases: [
       {
         id: 'sh_p1', type: 'clear_sector', label: 'Despejar el bulevar inicial de avanzadillas', spawn: { count: 6, roles: ['rifleman', 'charger', 'rifleman', 'sniper', 'rifleman', 'grenadier'] }, squad: [[40, 4], [36, -4]],
@@ -418,8 +473,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 6, theater: 'taierzhuang', mapNodeIdx: 3, spawnStart: [46, 0],
-    storyStart: ['CRÓNICA · ABR 1938 · TAI\'ERZHUANG', 'En el Gran Canal, el general Li Zongren logra encerrar por primera vez a las fuerzas de élite japonesas en combates casa por casa.'],
-    storyMid: ['CRÓNICA · PRIMERA GRAN VICTORIA', 'El mundo descubre que el ejército imperial puede ser derrotado: más de diez mil bajas niponas rompen el mito de su invencibilidad.'],
+    storyStart: ['CRÓNICA · MAR–ABR 1938 · TAI\'ERZHUANG (GRAN CANAL)', 'Las fuerzas chinas del Gral. Li Zongren y Sun Lianzhong cercan a elementos de la 5.ª y 10.ª Divisiones imperiales japonesas en feroces combates casa por casa.'],
+    storyMid: ['CRÓNICA · PRIMERA GRAN VICTORIA', 'Más de 10 000 bajas japonesas rompen el mito de su invencibilidad y alientan la resistencia en toda China.'],
     phases: [
       {
         id: 'tz_p1', type: 'clear_sector', label: 'Romper el cerco en las callejuelas de Tai\'erzhuang', spawn: { count: 6, roles: ['rifleman', 'charger', 'officer', 'rifleman', 'charger', 'grenadier'] }, squad: [[38, 4.5], [34, -4.5]],
@@ -442,8 +497,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 7, theater: 'shanxi_rail', mapNodeIdx: 4, spawnStart: [46, 0],
-    storyStart: ['CRÓNICA · AGO 1940 · CIEN REGIMIENTOS', 'En el norte de China, más de cien regimientos atacan simultáneamente la red ferroviaria estratégica de Zhengtai, aislando guarniciones y fortines.'],
-    storyMid: ['CRÓNICA · RUPTURA DEL BLOQUEO', 'Cientos de kilómetros de rieles y fortines quedaron inutilizados, desbaratando la campaña japonesa en el norte.'],
+    storyStart: ['CRÓNICA · 20 AGO 1940 · OFENSIVA DE LOS CIEN REGIMIENTOS', '105 regimientos del 8.º Ejército de Ruta coordinados por el Gral. Peng Dehuai golpean simultáneamente el ferrocarril Zhengtai, minas de Jingxing y fortines de ladrillo en Shanxi.'],
+    storyMid: ['CRÓNICA · RUPTURA DEL BLOQUEO', 'Más de 470 km de vías férreas, puentes y guarniciones fueron destruidos, paralizando la logística japonesa en el norte de China.'],
     phases: [
       {
         id: 'hr_p1', type: 'destroy_nest', label: 'Neutralizar el nido del fortín ferroviario', target: { id: 'hr_mg', type: 'mg_nest', x: -6, y: DECK_TOP, z: -3.5, hp: 170, label: 'FORTÍN VÍA' },
@@ -467,8 +522,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 8, theater: 'changsha', mapNodeIdx: 5, spawnStart: [44, 0],
-    storyStart: ['CRÓNICA · 1941–1942 · CHANGSHA', 'Tres veces intenta Japón tomar Changsha. La táctica Tianlu del general Xue Yue convierte el barro y la lluvia en una trampa mortal.'],
-    storyMid: ['CRÓNICA · EL CÍRCULO DE LA MUERTE', 'Aislados sin suministros entre trincheras inundadas, los invasores sufren su mayor desastre estratégico hasta la fecha.'],
+    storyStart: ['CRÓNICA · DIC 1941 – ENE 1942 · TERCERA BATALLA DE CHANGSHA', 'El general Xue Yue aplica la táctica Tianlu («Trampa de Fuego») atrayendo al 11.º Ejército japonés al valle fangoso del río Miluo y cortando sus suministros.'],
+    storyMid: ['CRÓNICA · PRIMERA GRAN VICTORIA ALIADA TRAS PEARL HARBOR', 'Aislados entre trincheras inundadas y fuego cruzado, los invasores sufren más de 50 000 bajas y retroceden derrotados.'],
     phases: [
       {
         id: 'cs_p1', type: 'clear_sector', label: 'Abatir la vanguardia en las trincheras de Miluo', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'rifleman', 'grenadier', 'charger', 'officer'] }, squad: [[36, 4.5], [32, -4.5]],
@@ -487,8 +542,8 @@ export const CAMPAIGN_MISSIONS = [
   },
   {
     id: 9, theater: 'victory1945', mapNodeIdx: 6, spawnStart: [46, 0],
-    storyStart: ['CRÓNICA · 1945 · HUNAN OCCIDENTAL', 'Tras ocho años de resistencia total, las tornas han cambiado. El Ejército Chino lanza la gran contraofensiva para expulsar definitivamente al invasor.'],
-    storyMid: ['CRÓNICA · LA EXPULSIÓN FINAL', 'Búnker tras búnker caen las últimas posiciones japonesas; las tropas invasoras emprenden la retirada en todo el territorio chino.'],
+    storyStart: ['CRÓNICA · ABR–OCT 1945 · HUNAN OCCIDENTAL (ZHIJIANG)', 'Tras ocho años de resistencia total y más de 20 millones de víctimas, el Ejército Chino derrota la última ofensiva nipona en Hunan Occidental y avanza hacia la liberación.'],
+    storyMid: ['CRÓNICA · 10 DE OCTUBRE DE 1945 · PALACIO TAIHEDIAN (BEIPING)', 'Las fuerzas invasoras se rinden en todos los teatros; el 10 de octubre de 1945 se firma oficialmente la capitulación del norte de China en la Ciudad Prohibida.'],
     phases: [
       {
         id: 'vc_p1', type: 'clear_sector', label: 'Asaltar la última línea fortificada japonesa', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'grenadier', 'mortar', 'charger', 'officer'] }, squad: [[34, 4.5], [32, -4.5]],

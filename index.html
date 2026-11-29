@@ -12,472 +12,505 @@
   <a href="#intro" class="sr-only sr-only-focusable">Saltar al menú principal</a>
   <main id="gameStage">
 
-  <div id="loading">
-    <div class="hankoSeal loadingSeal" aria-hidden="true">卢沟桥</div>
-    <div id="loadText">CARGANDO EL CAMPO DE BATALLA…</div>
-    <div id="loadBarWrap">
-      <div id="loadBar"></div>
+    <div id="loading">
+      <div class="hankoSeal loadingSeal" aria-hidden="true">卢沟桥</div>
+      <div id="loadText">CARGANDO EL CAMPO DE BATALLA…</div>
+      <div id="loadBarWrap">
+        <div id="loadBar"></div>
+      </div>
     </div>
-  </div>
 
-  <div id="damageFlash"></div>
-  <div id="shellshockOverlay" aria-hidden="true"></div>
+    <div id="damageFlash"></div>
+    <div id="shellshockOverlay" aria-hidden="true"></div>
 
-  <div id="hud">
-    <div id="topleft" class="panel">
-      <div class="tlHead"><span class="hankoMini" aria-hidden="true">七七</span><div class="zh">卢沟桥 · 1937–1945</div></div>
-      <div class="sub">GUERRA DE RESISTENCIA · ARCHIVO DE CAMPAÑA</div>
-      <div class="obj"><span id="modeLabel">Capítulo</span> <span id="wave">1</span><span id="waveTotal"> / 10</span>
-        <div id="chapterTitle">7 JUL 1937 · Lugouqiao: El pretexto del soldado perdido</div>
-        <div id="objList" class="objList"></div><progress id="objProgress" class="objProgress" max="100" value="0"
-          aria-label="Progreso del objetivo actual"></progress>
-        <div id="squadHud">ESCUADRÓN [T]: Fuego de cobertura</div>
-      </div>
-      <div id="radioBox">
-        <div id="radioPortrait" class="radioPortrait"></div>
-        <div class="radioBody"><b id="radioSender">MANDO DEL 29.º EJÉRCITO</b><span id="radioTxt"></span></div>
-      </div>
-    </div>
-    <div id="objMarker" aria-hidden="true"><span id="objMarkerLabel">◆ OBJETIVO</span></div>
-    <div id="storySub" aria-live="polite"><b id="storySpeaker"></b><span id="storyText"></span></div>
-    <div id="compassWrap" aria-hidden="true">
-      <div id="compassTrack"></div>
-      <div id="compassObjPip">◆</div>
-      <div id="compassNeedle"></div>
-      <div id="compassDeg">270° O</div>
-    </div>
-    <div id="bossBarWrap" class="hidden">
-      <div id="bossName">九四式轻装甲车 · TANQUETA TIPO 94 TE-KE</div>
-      <div class="bar" style="width:100%;max-width:300px;margin:0 auto">
-        <div id="bossBar"></div>
-      </div>
-      <div id="bossParts">
-        <span class="bossPart" id="bossPartTracks">ORUGAS</span>
-        <span class="bossPart" id="bossPartVisor">VISOR</span>
-        <span class="bossPart" id="bossPartTurret">TORRETA</span>
-      </div>
-    </div>
-    <div id="topright" class="panel">
-      <div>ENEMIGOS <span id="enemyCount">0</span></div>
-      <div id="scoreHud">PUNTOS <span id="scoreVal">0</span></div>
-      <div id="radarWrap"><canvas id="radar" width="176" height="64" role="img" aria-label="Radar táctico de enemigos y defensores"></canvas></div>
-    </div>
-    <div id="killfeed" role="region" aria-label="Registro de bajas"></div>
-    <div id="damageNumbers" aria-hidden="true"></div>
-    <div id="waveBanner">
-      <div class="wbZh" id="wbZh"></div>
-      <div class="wbEs" id="wbEs"></div>
-    </div>
-    <div id="streakBanner" aria-live="polite">
-      <div class="sbMain" id="sbMain"></div>
-      <div class="sbSub" id="sbSub"></div>
-    </div>
-    <div id="medalToast" aria-live="polite"><b id="mtTitle">MEDALLA DESBLOQUEADA</b><span id="mtDesc"></span></div>
-    <div id="grenadeWarn" aria-live="assertive">¡GRANADA ENEMIGA CERCA!</div>
-    <div id="crosshair">
-      <span class="ch-dot"></span>
-      <span class="ch-tick ch-t"></span>
-      <span class="ch-tick ch-b"></span>
-      <span class="ch-tick ch-l"></span>
-      <span class="ch-tick ch-r"></span>
-    </div>
-    <div id="dirDmg"></div>
-    <div id="hitmarker"></div>
-    <div id="reloadWrap" aria-hidden="true"><div id="reloadBar"></div></div>
-    <div id="fpsBox" class="panel hidden">FPS: --</div>
-    <div id="bottomleft" class="panel">
-      <div class="lbl">BLINDAJE / SALUD <span id="camTag" style="color:#b9b4a6;margin-left:8px;">[1.ª PERSONA ·
-          V]</span><span id="crouchTag" style="color:#e8c87a;margin-left:8px;"></span><span id="boostTag"
-          style="color:#7dffb3;margin-left:8px;"></span></div>
-      <div id="armorBarWrap">
-        <div id="armorBar"></div>
-      </div>
-      <div class="bar">
-        <div id="hpbar"></div>
-      </div>
-    </div>
-    <div id="bottomright" class="panel">
-      <div id="weaponSlots" aria-label="Armas equipadas">
-        <span class="wSlot active" data-w="rifle"><b>1</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 6h6l2-2h11v1h7v1.5h-7v1H9L7 9H1z" fill="currentColor"/></svg>Fusil</span>
-        <span class="wSlot" data-w="pistol"><b>2</b><svg class="wSvg" viewBox="0 0 20 12" aria-hidden="true"><path d="M2 3h16v2.5H9L7 11H4l1.5-5.5H2z" fill="currentColor"/></svg>C96</span>
-        <span class="wSlot" data-w="sword"><b>3</b><svg class="wSvg" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 6h5v2h1.5V2H7v2.5H2zm7-2.5h12l4-1.5-2 5H9z" fill="currentColor"/></svg>Dadao</span>
-        <span class="wSlot locked" data-w="mp18"><b>4</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5.5h6l2-2h16v2H15v3h-2.5v-3H9L7 8.5H1z" fill="currentColor"/></svg>MP-18</span>
-      </div>
-      <div id="wname">中正式步枪 · Fusil Automático</div>
-      <div class="ammoRow"><button type="button" id="invHudBtn" class="invHudBtn"
-          aria-label="Abrir inventario de campaña">MOCHILA [I] <b id="invBadgeCount">4/12</b></button>
-        <div id="ammo">30 / 120</div>
-      </div>
-      <div class="tacticalRow">
-        <span>Granada [G]: <b id="grenadeCount">3</b></span>
-        <span>Molotov [X]: <b id="molotovCount">1</b></span>
-        <span>Vendaje [H]: <b id="bandageCount">2</b></span>
-        <span>Mortero [B]: <b id="mortarCount">1</b></span>
-      </div>
-      <div id="mgHeatWrap" class="hidden">
-        <div class="lbl">CALOR AMETRALLADORA</div>
-        <div class="bar" style="width:160px">
-          <div id="mgHeatBar"></div>
+    <div id="hud">
+      <div id="topleft" class="panel">
+        <div class="tlHead"><span class="hankoMini" aria-hidden="true">七七</span>
+          <div class="zh">卢沟桥 · 1937–1945</div>
+        </div>
+        <div class="sub">GUERRA DE RESISTENCIA · ARCHIVO DE CAMPAÑA</div>
+        <div id="unitBadge" class="unitBadge">29.º EJÉRCITO · 219.º REG. · LUGOUQIAO · JUL 1937</div>
+        <div class="obj"><span id="modeLabel">Capítulo</span> <span id="wave">1</span><span id="waveTotal"> / 10</span>
+          <div id="chapterTitle">7 JUL 1937 · Lugouqiao: El pretexto del soldado perdido</div>
+          <div id="objList" class="objList"></div><progress id="objProgress" class="objProgress" max="100" value="0"
+            aria-label="Progreso del objetivo actual"></progress>
+          <div id="squadHud">ESCUADRÓN [T]: Fuego de cobertura</div>
+        </div>
+        <div id="radioBox">
+          <div id="radioPortrait" class="radioPortrait"></div>
+          <div class="radioBody"><b id="radioSender">MANDO DEL 29.º EJÉRCITO</b><span id="radioTxt"></span></div>
         </div>
       </div>
-      <div class="hint">[V] Cámara · [I] Mochila · [T] Escuadrón · [R] Recargar · [F] MG · [E] Suministros · [P] Pausa</div>
-    </div>
-    <div id="lockHint" aria-live="polite">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
-    <div id="interactPrompt" aria-live="polite"></div>
-    <div id="msg" aria-live="polite"></div>
-  </div>
-
-  <div id="touchControls" aria-label="Controles táctiles">
-    <div id="touchStickZone" aria-label="Palanca de movimiento">
-      <div id="touchStickKnob"></div>
-    </div>
-    <div id="touchLookZone" aria-label="Zona táctil para apuntar"></div>
-    <div id="touchButtons">
-      <button type="button" class="tBtn fire" id="tFireBtn" aria-label="Disparar arma">FUEGO</button>
-      <button type="button" class="tBtn" id="tAdsBtn" aria-label="Apuntar por la mira">MIRA</button>
-      <button type="button" class="tBtn" id="tJumpBtn" aria-label="Saltar">SALTO</button>
-      <button type="button" class="tBtn" id="tReloadBtn" aria-label="Recargar arma">REC</button>
-      <button type="button" class="tBtn" id="tGrenBtn" aria-label="Lanzar granada Tipo 24">GRAN</button>
-      <button type="button" class="tBtn" id="tMolBtn" aria-label="Lanzar cóctel Molotov">MOLO</button>
-      <button type="button" class="tBtn" id="tHealBtn" aria-label="Aplicar vendaje de campaña">CURAR</button>
-      <button type="button" class="tBtn" id="tCamBtn" aria-label="Cambiar cámara entre primera y tercera persona">CAM [V]</button>
-      <button type="button" class="tBtn" id="tSquadBtn" aria-label="Abrir órdenes del escuadrón">ORD [T]</button>
-      <button type="button" class="tBtn" id="tUseBtn" aria-label="Usar suministros o sabotear objetivo">USAR</button>
-      <button type="button" class="tBtn" id="tInvBtn" aria-label="Abrir mochila de campaña">MOCH</button>
-    </div>
-  </div>
-
-  <dialog id="inventoryDialog" closedby="any" aria-labelledby="invTitle">
-    <div class="invHead">
-      <div>
-        <div class="kicker">军需背包 · EQUIPO DEL 29.º EJÉRCITO</div>
-        <h2 id="invTitle">Inventario de Campaña</h2>
+      <div id="objMarker" aria-hidden="true"><span id="objMarkerLabel">◆ OBJETIVO</span></div>
+      <div id="storySub" aria-live="polite"><b id="storySpeaker"></b><span id="storyText"></span></div>
+      <div id="compassWrap" aria-hidden="true">
+        <div id="compassTrack"></div>
+        <div id="compassObjPip">◆</div>
+        <div id="compassNeedle"></div>
+        <div id="compassDeg">270° O</div>
       </div>
-      <form method="dialog">
-        <button type="submit" id="invCloseBtn" class="pillBtn invCloseBtn" autofocus>CERRAR [I / ESC]</button>
-      </form>
+      <div id="bossBarWrap" class="hidden">
+        <div id="bossName">九四式轻装甲车 · TANQUETA TIPO 94 TE-KE</div>
+        <div class="bar" style="width:100%;max-width:300px;margin:0 auto">
+          <div id="bossBar"></div>
+        </div>
+        <div id="bossParts">
+          <span class="bossPart" id="bossPartTracks">ORUGAS</span>
+          <span class="bossPart" id="bossPartVisor">VISOR</span>
+          <span class="bossPart" id="bossPartTurret">TORRETA</span>
+        </div>
+      </div>
+      <div id="topright" class="panel">
+        <div>ENEMIGOS <span id="enemyCount">0</span></div>
+        <div id="scoreHud">PUNTOS <span id="scoreVal">0</span></div>
+        <div id="radarWrap"><canvas id="radar" width="176" height="64" role="img"
+            aria-label="Radar táctico de enemigos y defensores"></canvas></div>
+      </div>
+      <div id="killfeed" role="region" aria-label="Registro de bajas"></div>
+      <div id="damageNumbers" aria-hidden="true"></div>
+      <div id="waveBanner">
+        <div class="wbZh" id="wbZh"></div>
+        <div class="wbEs" id="wbEs"></div>
+      </div>
+      <div id="streakBanner" aria-live="polite">
+        <div class="sbMain" id="sbMain"></div>
+        <div class="sbSub" id="sbSub"></div>
+      </div>
+      <div id="medalToast" aria-live="polite"><b id="mtTitle">MEDALLA DESBLOQUEADA</b><span id="mtDesc"></span></div>
+      <div id="grenadeWarn" aria-live="assertive">¡GRANADA ENEMIGA CERCA!</div>
+      <div id="crosshair">
+        <span class="ch-dot"></span>
+        <span class="ch-tick ch-t"></span>
+        <span class="ch-tick ch-b"></span>
+        <span class="ch-tick ch-l"></span>
+        <span class="ch-tick ch-r"></span>
+      </div>
+      <div id="dirDmg"></div>
+      <div id="hitmarker"></div>
+      <div id="reloadWrap" aria-hidden="true">
+        <div id="reloadBar"></div>
+      </div>
+      <div id="fpsBox" class="panel hidden">FPS: --</div>
+      <div id="bottomleft" class="panel">
+        <div class="lbl">BLINDAJE / SALUD <span id="camTag" style="color:#b9b4a6;margin-left:8px;">[1.ª PERSONA ·
+            V]</span><span id="crouchTag" style="color:#e8c87a;margin-left:8px;"></span><span id="boostTag"
+            style="color:#7dffb3;margin-left:8px;"></span></div>
+        <div id="armorBarWrap">
+          <div id="armorBar"></div>
+        </div>
+        <div class="bar">
+          <div id="hpbar"></div>
+        </div>
+      </div>
+      <div id="bottomright" class="panel">
+        <div id="weaponSlots" aria-label="Armas equipadas">
+          <span class="wSlot active" data-w="rifle"><b>1</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true">
+              <path d="M1 6h6l2-2h11v1h7v1.5h-7v1H9L7 9H1z" fill="currentColor" />
+            </svg>Fusil</span>
+          <span class="wSlot" data-w="pistol"><b>2</b><svg class="wSvg" viewBox="0 0 20 12" aria-hidden="true">
+              <path d="M2 3h16v2.5H9L7 11H4l1.5-5.5H2z" fill="currentColor" />
+            </svg>C96</span>
+          <span class="wSlot" data-w="sword"><b>3</b><svg class="wSvg" viewBox="0 0 26 10" aria-hidden="true">
+              <path d="M2 6h5v2h1.5V2H7v2.5H2zm7-2.5h12l4-1.5-2 5H9z" fill="currentColor" />
+            </svg>Dadao</span>
+          <span class="wSlot locked" data-w="mp18"><b>4</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true">
+              <path d="M1 5.5h6l2-2h16v2H15v3h-2.5v-3H9L7 8.5H1z" fill="currentColor" />
+            </svg>MP-18</span>
+        </div>
+        <div id="wname">中正式步枪 · Fusil Automático</div>
+        <div class="ammoRow"><button type="button" id="invHudBtn" class="invHudBtn"
+            aria-label="Abrir inventario de campaña">MOCHILA [I] <b id="invBadgeCount">4/12</b></button>
+          <div id="ammo">30 / 120</div>
+        </div>
+        <div class="tacticalRow">
+          <span>Granada [G]: <b id="grenadeCount">3</b></span>
+          <span>Molotov [X]: <b id="molotovCount">1</b></span>
+          <span>Vendaje [H]: <b id="bandageCount">2</b></span>
+          <span>Mortero [B]: <b id="mortarCount">1</b></span>
+        </div>
+        <div id="mgHeatWrap" class="hidden">
+          <div class="lbl">CALOR AMETRALLADORA</div>
+          <div class="bar" style="width:160px">
+            <div id="mgHeatBar"></div>
+          </div>
+        </div>
+        <div class="hint">[V] Cámara · [I] Mochila · [T] Escuadrón · [R] Recargar · [F] MG · [E] Suministros · [P] Pausa
+        </div>
+      </div>
+      <div id="lockHint" aria-live="polite">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
+      <div id="interactPrompt" aria-live="polite"></div>
+      <div id="msg" aria-live="polite"></div>
     </div>
-    <div class="invMetaBar">
-      <span>SALUD <b id="invHpVal">100/100</b></span>
-      <span>BLINDAJE <b id="invArmorVal">50/50</b></span>
-      <span>PUNTOS <b id="invPtsVal">0 PTS</b></span>
-      <span>MOCHILA <b id="invCapVal">4/12</b></span>
-      <span id="invBoostNote" class="invBoostNote">Sin estimulantes activos</span>
-    </div>
-    <div class="pillGroup invFilters" id="invFilters" role="group" aria-label="Filtrar categorías del inventario">
-      <button type="button" class="pillBtn active" data-filter="all" aria-pressed="true">Todos</button>
-      <button type="button" class="pillBtn" data-filter="weapon" aria-pressed="false">Armas</button>
-      <button type="button" class="pillBtn" data-filter="tactical" aria-pressed="false">Táctico</button>
-      <button type="button" class="pillBtn" data-filter="supply" aria-pressed="false">Mochila</button>
-    </div>
-    <div class="invBody">
-      <div id="invGrid" class="invGrid" role="region" aria-label="Objetos en inventario"></div>
-      <section id="invDetail" class="invDetail" aria-label="Detalle del objeto seleccionado"></section>
-    </div>
-    <div id="invStatus" class="invStatus" aria-live="polite"></div>
-  </dialog>
 
-  <div id="squadWheel" role="dialog" aria-modal="true" aria-labelledby="squadWheelTitle">
-    <div class="swPanel">
-      <div id="squadWheelTitle" class="swTitle">[T] ÓRDENES · 29.º EJÉRCITO</div>
-      <div class="swGrid" id="squadButtons">
-        <button class="swBtn active" data-order="cover"><b>1 · Fuego de cobertura</b><span>Disparo rápido de supresión
-            desde los sacos</span></button>
-        <button class="swBtn" data-order="advance"><b>2 · Avanzar al parapeto</b><span>Toma posiciones adelantadas y
-            toca corneta</span></button>
-        <button class="swBtn" data-order="hold"><b>3 · Mantener posición</b><span>Repliegue cerrado junto al puente
-            oriental</span></button>
-        <button class="swBtn" data-order="focus"><b>4 · Concentrar fuego</b><span>Prioriza tanqueta, morteros, oficiales
-            y tiradores</span></button>
+    <div id="touchControls" aria-label="Controles táctiles">
+      <div id="touchStickZone" aria-label="Palanca de movimiento">
+        <div id="touchStickKnob"></div>
+      </div>
+      <div id="touchLookZone" aria-label="Zona táctil para apuntar"></div>
+      <div id="touchButtons">
+        <button type="button" class="tBtn fire" id="tFireBtn" aria-label="Disparar arma">FUEGO</button>
+        <button type="button" class="tBtn" id="tAdsBtn" aria-label="Apuntar por la mira">MIRA</button>
+        <button type="button" class="tBtn" id="tJumpBtn" aria-label="Saltar">SALTO</button>
+        <button type="button" class="tBtn" id="tReloadBtn" aria-label="Recargar arma">REC</button>
+        <button type="button" class="tBtn" id="tGrenBtn" aria-label="Lanzar granada Tipo 24">GRAN</button>
+        <button type="button" class="tBtn" id="tMolBtn" aria-label="Lanzar cóctel Molotov">MOLO</button>
+        <button type="button" class="tBtn" id="tHealBtn" aria-label="Aplicar vendaje de campaña">CURAR</button>
+        <button type="button" class="tBtn" id="tCamBtn" aria-label="Cambiar cámara entre primera y tercera persona">CAM
+          [V]</button>
+        <button type="button" class="tBtn" id="tSquadBtn" aria-label="Abrir órdenes del escuadrón">ORD [T]</button>
+        <button type="button" class="tBtn" id="tUseBtn" aria-label="Usar suministros o sabotear objetivo">USAR</button>
+        <button type="button" class="tBtn" id="tInvBtn" aria-label="Abrir mochila de campaña">MOCH</button>
       </div>
     </div>
-  </div>
 
-  <div id="shopModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
-    <div class="card wide">
-      <div class="tacHeader">
+    <dialog id="inventoryDialog" closedby="any" aria-labelledby="invTitle">
+      <div class="invHead">
         <div>
-          <div class="kicker">无尽抗战 · SUMINISTROS Y MEJORAS</div>
-          <h2 id="shopTitle" style="font-size:28px;margin:4px 0 0;">Puesto de Mando · Siguiente Oleada</h2>
+          <div class="kicker">军需背包 · EQUIPO DEL 29.º EJÉRCITO</div>
+          <h2 id="invTitle">Inventario de Campaña</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" id="invCloseBtn" class="pillBtn invCloseBtn" autofocus>CERRAR [I / ESC]</button>
+        </form>
+      </div>
+      <div class="invMetaBar">
+        <span>SALUD <b id="invHpVal">100/100</b></span>
+        <span>BLINDAJE <b id="invArmorVal">50/50</b></span>
+        <span>PUNTOS <b id="invPtsVal">0 PTS</b></span>
+        <span>MOCHILA <b id="invCapVal">4/12</b></span>
+        <span id="invBoostNote" class="invBoostNote">Sin estimulantes activos</span>
+      </div>
+      <div class="pillGroup invFilters" id="invFilters" role="group" aria-label="Filtrar categorías del inventario">
+        <button type="button" class="pillBtn active" data-filter="all" aria-pressed="true">Todos</button>
+        <button type="button" class="pillBtn" data-filter="weapon" aria-pressed="false">Armas</button>
+        <button type="button" class="pillBtn" data-filter="tactical" aria-pressed="false">Táctico</button>
+        <button type="button" class="pillBtn" data-filter="supply" aria-pressed="false">Mochila</button>
+      </div>
+      <div class="invBody">
+        <div id="invGrid" class="invGrid" role="region" aria-label="Objetos en inventario"></div>
+        <section id="invDetail" class="invDetail" aria-label="Detalle del objeto seleccionado"></section>
+      </div>
+      <div id="invStatus" class="invStatus" aria-live="polite"></div>
+    </dialog>
+
+    <div id="squadWheel" role="dialog" aria-modal="true" aria-labelledby="squadWheelTitle">
+      <div class="swPanel">
+        <div id="squadWheelTitle" class="swTitle">[T] ÓRDENES · 29.º EJÉRCITO</div>
+        <div class="swGrid" id="squadButtons">
+          <button class="swBtn active" data-order="cover"><b>1 · Fuego de cobertura</b><span>Disparo rápido de supresión
+              desde los sacos</span></button>
+          <button class="swBtn" data-order="advance"><b>2 · Avanzar al parapeto</b><span>Toma posiciones adelantadas y
+              toca corneta</span></button>
+          <button class="swBtn" data-order="hold"><b>3 · Mantener posición</b><span>Repliegue cerrado junto al puente
+              oriental</span></button>
+          <button class="swBtn" data-order="focus"><b>4 · Concentrar fuego</b><span>Prioriza tanqueta, morteros,
+              oficiales
+              y tiradores</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="shopModal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+      <div class="card wide">
+        <div class="tacHeader">
+          <div>
+            <div class="kicker">无尽抗战 · SUMINISTROS Y MEJORAS</div>
+            <h2 id="shopTitle" style="font-size:28px;margin:4px 0 0;">Puesto de Mando · Siguiente Oleada</h2>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:11px;color:#b9b4a6;letter-spacing:2px;">PUNTOS DISPONIBLES</div>
+            <div id="shopPoints" style="font-size:26px;color:#ffd447;font-family:monospace;font-weight:700;">0 PTS</div>
+          </div>
+        </div>
+        <div class="shopSplit">
+          <div>
+            <div class="mapFrame"><canvas id="shopMapCanvas" class="mapCanvas" width="640" height="400" role="img"
+                aria-label="Mapa estratégico de China 1937-1945"></canvas></div>
+            <div id="shopMedals" class="medalsRow"></div>
+          </div>
+          <div class="shopList" id="shopItems"></div>
         </div>
         <div style="text-align:right">
-          <div style="font-size:11px;color:#b9b4a6;letter-spacing:2px;">PUNTOS DISPONIBLES</div>
-          <div id="shopPoints" style="font-size:26px;color:#ffd447;font-family:monospace;font-weight:700;">0 PTS</div>
+          <button class="btn" id="shopContinueBtn">CONTINUAR OLEADA →</button>
         </div>
       </div>
-      <div class="shopSplit">
+    </div>
+
+    <div id="tacticalMapOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tacTitle">
+      <div class="tacBriefCard">
+        <div class="tacHeader">
+          <div>
+            <div id="tacOpCode" class="tacOpCode">OPERACIÓN LUGOUQIAO · ACTO I</div>
+            <h2 id="tacTitle">MAPA TÁCTICO · 7 DE JULIO DE 1937</h2>
+          </div>
+          <button class="pillBtn" id="tacSkipBtn">[ESPACIO / CLIC] DESPLEGAR →</button>
+        </div>
+        <div class="tacSplit">
+          <div class="mapFrame"><canvas id="tacticalMapCanvas" class="mapCanvas" width="800" height="440" role="img"
+              aria-label="Mapa de operaciones tácticas del capítulo"></canvas></div>
+          <div class="tacDossier">
+            <div class="tacCmdRow">
+              <div id="tacPortrait" class="tacPortrait"></div>
+              <div>
+                <div id="tacCmdName" class="tacCmdName">CORONEL JI XINGWEN</div>
+                <div id="tacCmdUnit" class="tacCmdUnit">219.º Regimiento · 29.º Ejército</div>
+              </div>
+            </div>
+            <div id="tacMeta" class="tacMeta"></div>
+            <div class="tacObjTitle">OBJETIVOS DE MISIÓN</div>
+            <ul id="tacObjectives" class="tacObjList"></ul>
+            <div id="tacCaption" class="tacCaption"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="cinema">
+      <video id="cineVideo" muted playsinline preload="none"></video>
+      <div class="letterbox top">
+        <div id="cineTag">7 DE JULIO DE 1937 · 22:40 · LUGOUQIAO</div>
+        <button id="cineSkip">[ESPACIO / CLIC] SALTAR CINEMÁTICA</button>
+      </div>
+      <div class="letterbox bottom">
+        <div id="cineZh"></div>
+        <div id="cineSub"></div>
+      </div>
+    </div>
+
+    <div id="intro" class="overlay hidden">
+      <div class="card wide introDossier">
+        <div class="introLayout">
+          <section class="introLead" aria-label="Expediente histórico">
+            <div class="introBrandRow">
+              <div class="hankoSeal" aria-hidden="true">卢沟桥</div>
+              <div>
+                <div class="kicker">EJÉRCITO NACIONAL REVOLUCIONARIO · 29.º EJÉRCITO</div>
+                <h1>卢沟桥 1937</h1>
+                <div class="date">LA DEFENSA DEL PUENTE · 7 DE JULIO DE 1937</div>
+              </div>
+            </div>
+            <p class="zhline">1937年7月7日 — 卢沟桥事变 — 抗日战争全面爆发</p>
+            <p>La noche del 7 de julio de 1937, fuerzas del Ejército Imperial Japonés exigieron registrar la ciudad
+              amurallada de Wanping junto al puente de Lugouqiao. Combates como soldado del <b>219.º Regimiento, 37.ª
+                División</b>, bajo el mando del coronel <b>Ji Xingwen (吉星文)</b>.</p>
+            <div class="facts">
+              10 batallas históricas · 7 teatros 3D · armamento real de 1937 (fusil Chiang Kai-shek, Mauser C96, sable
+              Dadao con parry, subfusil MP-18, ametralladora Tipo 24) y uniformes del Ejército Imperial Japonés.
+            </div>
+            <div id="introMedals" class="medalsRow"></div>
+            <div class="introActions">
+              <button type="button" class="btn primaryCta" id="startBtn">COMIENZA LA DEFENSA</button>
+              <button type="button" class="btn secondary hidden" id="continueCampaignBtn">CONTINUAR CAMPAÑA</button>
+              <button type="button" class="btn secondary" id="skipIntroStartBtn">COMBATE DIRECTO</button>
+              <button type="button" class="btn secondary" id="openCodexIntroBtn">CRÓNICA 1937–1945</button>
+            </div>
+          </section>
+          <section class="introBoard" aria-label="Tablero de despliegue">
+            <div class="boardTitle">ORDEN DE DESPLIEGUE · 作战部署</div>
+            <div class="menuGrid">
+              <div class="menuRow">
+                <span>MODO</span>
+                <div class="pillGroup" id="modePills">
+                  <button type="button" class="pillBtn active" data-mode="campaign">Historia (10 Batallas)</button>
+                  <button type="button" class="pillBtn" data-mode="survival">Supervivencia (无尽抗战)</button>
+                </div>
+              </div>
+              <div class="menuRow menuRowCol" id="chapterPickRow">
+                <span>TEATRO / BATALLA INICIAL</span>
+                <div class="pillGroup chapterGrid" id="chapterPills">
+                  <button type="button" class="pillBtn active" data-ch="0">1 · 7 Jul Lugouqiao</button>
+                  <button type="button" class="pillBtn" data-ch="1">2 · 8 Jul Wanping</button>
+                  <button type="button" class="pillBtn" data-ch="2">3 · 9 Jul Puente Ferrov.</button>
+                  <button type="button" class="pillBtn" data-ch="3">4 · 28 Jul Nanyuan</button>
+                  <button type="button" class="pillBtn" data-ch="4">5 · Sep 37 Pingxingguan</button>
+                  <button type="button" class="pillBtn" data-ch="5">6 · Oct 37 Shanghái Sihang</button>
+                  <button type="button" class="pillBtn" data-ch="6">7 · Abr 38 Tai'erzhuang</button>
+                  <button type="button" class="pillBtn" data-ch="7">8 · Ago 40 Cien Reg.</button>
+                  <button type="button" class="pillBtn" data-ch="8">9 · 1941 Changsha</button>
+                  <button type="button" class="pillBtn" data-ch="9">10 · 1945 Victoria Final</button>
+                </div>
+              </div>
+              <div class="menuRow">
+                <span>DIFICULTAD</span>
+                <div class="pillGroup" id="diffPills">
+                  <button type="button" class="pillBtn" data-diff="easy">Recluta</button>
+                  <button type="button" class="pillBtn active" data-diff="normal">Soldado</button>
+                  <button type="button" class="pillBtn" data-diff="hard">Veterano 1937</button>
+                </div>
+              </div>
+              <div id="recordBanner">RÉCORDS LOCALES — Campaña: 0 pts · Supervivencia: 0 pts (Oleada 0)</div>
+            </div>
+            <div class="keys">
+              <b>WASD</b> mover · <b>Espacio</b> saltar · <b>C</b> agachar · <b>V</b> cámara 1.ª/3.ª · <b>Clic izq.</b>
+              fuego · <b>Der./Q</b> apuntar o parry<br>
+              <b>1–4</b> armas · <b>I/Tab</b> mochila · <b>T</b> escuadrón · <b>G</b> granada · <b>X</b> molotov ·
+              <b>H</b> vendaje · <b>B</b> mortero · <b>F</b> MG · <b>R</b> recargar · <b>E</b> usar · <b>ESC</b> pausa
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="card" style="text-align:center">
+        <div class="kicker">PAUSA</div>
+        <h2 id="pauseTitle">卢沟桥 1937</h2>
+        <p>La batalla está en suspenso.</p>
+        <div class="settingsRow">
+          <label for="sensRange"><span>Sensibilidad del ratón</span><span id="sensVal">1.00×</span></label>
+          <input type="range" id="sensRange" min="0.2" max="2.5" step="0.05" value="1.0">
+        </div>
+        <div class="settingsRow">
+          <label for="musicRange"><span>Volumen música</span><span id="musicVal">45%</span></label>
+          <input type="range" id="musicRange" min="0" max="1" step="0.05" value="0.45">
+        </div>
+        <div class="settingsRow">
+          <label for="sfxRange"><span>Volumen efectos</span><span id="sfxVal">100%</span></label>
+          <input type="range" id="sfxRange" min="0" max="1" step="0.05" value="1.0">
+        </div>
+        <div class="settingsRow">
+          <label for="voiceRange"><span>Volumen narración (ES)</span><span id="voiceVal">95%</span></label>
+          <input type="range" id="voiceRange" min="0" max="1" step="0.05" value="0.95">
+        </div>
+        <div class="settingsRow">
+          <label><span>Calidad gráfica</span></label>
+          <div class="pillGroup" id="gfxPills" style="justify-content:center">
+            <button type="button" class="pillBtn" data-gfx="low">Fluido</button>
+            <button type="button" class="pillBtn active" data-gfx="med">Equilibrado</button>
+            <button type="button" class="pillBtn" data-gfx="high">Alto</button>
+          </div>
+        </div>
         <div>
-          <div class="mapFrame"><canvas id="shopMapCanvas" class="mapCanvas" width="640" height="400" role="img" aria-label="Mapa estratégico de China 1937-1945"></canvas></div>
-          <div id="shopMedals" class="medalsRow"></div>
+          <button type="button" class="btn" id="resumeBtn">CONTINUAR</button>
+          <button type="button" class="btn secondary" id="muteBtn">AUDIO: SÍ</button>
+          <button type="button" class="btn secondary" id="fpsBtn">FPS: NO</button>
+          <button type="button" class="btn secondary" id="touchBtn">TÁCTIL: AUTO</button>
+          <button type="button" class="btn secondary" id="highContrastBtn" aria-pressed="false">ALTO CONTRASTE:
+            NO</button>
+          <button type="button" class="btn secondary" id="largeSubsBtn" aria-pressed="false">SUBTÍTULOS GRANDES:
+            NO</button>
+          <button type="button" class="btn secondary" id="pauseRestartBtn">REINTENTAR CAPÍTULO</button>
+          <button type="button" class="btn secondary" id="pauseMenuBtn">MENÚ PRINCIPAL</button>
         </div>
-        <div class="shopList" id="shopItems"></div>
-      </div>
-      <div style="text-align:right">
-        <button class="btn" id="shopContinueBtn">CONTINUAR OLEADA →</button>
       </div>
     </div>
-  </div>
 
-  <div id="tacticalMapOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="tacTitle">
-    <div class="tacBriefCard">
-      <div class="tacHeader">
+    <div id="gameover" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameoverTitle">
+      <div class="card">
+        <div class="kicker">CAÍDO EN COMBATE</div>
+        <h2 id="gameoverTitle">寸土不让</h2>
+        <p class="zhline">“Ni un palmo de tierra será cedido.”</p>
+        <p>Tu nombre se suma al de los defensores chinos en la Guerra de Resistencia (抗日战争). La lucha continuó ocho años
+          a
+          lo largo de todo el país hasta la victoria de 1945.</p>
+        <div id="gameoverRecord"></div>
+        <div class="statsBox" id="gameoverStats"></div>
+        <div id="gameoverMedals" class="medalsRow"></div>
         <div>
-          <div id="tacOpCode" class="tacOpCode">OPERACIÓN LUGOUQIAO · ACTO I</div>
-          <h2 id="tacTitle">MAPA TÁCTICO · 7 DE JULIO DE 1937</h2>
-        </div>
-        <button class="pillBtn" id="tacSkipBtn">[ESPACIO / CLIC] DESPLEGAR →</button>
-      </div>
-      <div class="tacSplit">
-        <div class="mapFrame"><canvas id="tacticalMapCanvas" class="mapCanvas" width="800" height="440" role="img" aria-label="Mapa de operaciones tácticas del capítulo"></canvas></div>
-        <div class="tacDossier">
-          <div class="tacCmdRow">
-            <div id="tacPortrait" class="tacPortrait"></div>
-            <div>
-              <div id="tacCmdName" class="tacCmdName">CORONEL JI XINGWEN</div>
-              <div id="tacCmdUnit" class="tacCmdUnit">219.º Regimiento · 29.º Ejército</div>
-            </div>
-          </div>
-          <div id="tacMeta" class="tacMeta"></div>
-          <div class="tacObjTitle">OBJETIVOS DE MISIÓN</div>
-          <ul id="tacObjectives" class="tacObjList"></ul>
-          <div id="tacCaption" class="tacCaption"></div>
+          <button class="btn" id="retryBtn">REINTENTAR CAPÍTULO</button>
+          <button class="btn secondary" id="gameoverMenuBtn">MENÚ PRINCIPAL</button>
         </div>
       </div>
     </div>
-  </div>
 
-  <div id="cinema">
-    <video id="cineVideo" muted playsinline preload="none"></video>
-    <div class="letterbox top">
-      <div id="cineTag">7 DE JULIO DE 1937 · 22:40 · LUGOUQIAO</div>
-      <button id="cineSkip">[ESPACIO / CLIC] SALTAR CINEMÁTICA</button>
+    <div id="outro" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="outroTitle">
+      <div class="card">
+        <div class="kicker">VICTORIA HISTÓRICA · 1937–1945</div>
+        <h2 id="outroTitle">抗战胜利 · China Liberada</h2>
+        <p class="zhline">1937年7月 · 卢沟桥起 · 1945年抗战胜利</p>
+        <p>Combatiste desde la noche del 7 de julio de 1937 en Lugouqiao, el contraataque del Escuadrón de Dadao y la
+          defensa de Wanping hasta la emboscada de Pingxingguan, el Almacén Sihang en Shanghái, la victoria de
+          Tai'erzhuang, la Ofensiva de los Cien Regimientos, Changsha y la contraofensiva final en Hunan Occidental.</p>
+        <p>Tras ocho años de resistencia total de toda la nación china —con más de veinte millones de bajas—, las
+          fuerzas
+          invasoras fueron derrotadas y Japón firmó su rendición oficial en Beiping el <b>10 de octubre de 1945</b>.</p>
+        <div id="outroRecord"></div>
+        <div class="statsBox" id="outroStats"></div>
+        <div id="outroMedals" class="medalsRow"></div>
+        <div>
+          <button class="btn" id="againBtn">NUEVA CAMPAÑA</button>
+          <button class="btn secondary" id="openCodexOutroBtn">CRÓNICA HISTÓRICA COMPLETA</button>
+          <button class="btn secondary" id="outroMenuBtn">MENÚ PRINCIPAL</button>
+        </div>
+      </div>
     </div>
-    <div class="letterbox bottom">
-      <div id="cineZh"></div>
-      <div id="cineSub"></div>
-    </div>
-  </div>
 
-  <div id="intro" class="overlay hidden">
-    <div class="card wide introDossier">
-      <div class="introLayout">
-        <section class="introLead" aria-label="Expediente histórico">
-          <div class="introBrandRow">
-            <div class="hankoSeal" aria-hidden="true">卢沟桥</div>
-            <div>
-              <div class="kicker">EJÉRCITO NACIONAL REVOLUCIONARIO · 29.º EJÉRCITO</div>
-              <h1>卢沟桥 1937</h1>
-              <div class="date">LA DEFENSA DEL PUENTE · 7 DE JULIO DE 1937</div>
-            </div>
+    <div id="codex" class="overlay hidden" style="z-index:35" role="dialog" aria-modal="true"
+      aria-labelledby="codexTitle">
+      <div class="card wide">
+        <div class="kicker">ARCHIVO HISTÓRICO DOCUMENTADO · 抗日战争 1937–1945</div>
+        <h2 id="codexTitle">Crónica 1937–1945</h2>
+        <div class="date">DEL INCIDENTE DEL PUENTE DE MARCO POLO A LA RENDICIÓN EN BEIPING</div>
+        <div class="timeline">
+          <div class="step">
+            <b>1. 7 de julio de 1937 (22:40) — El pretexto de Shimura Kikujiro y el ultimátum a Wanping</b>
+            <p>Durante maniobras nocturnas cerca del puente de Lugouqiao, la compañía japonesa del mayor Ichiki Kiyonao
+              denunció la supuesta desaparición del soldado Shimura Kikujiro y exigió registrar la ciudad fortificada de
+              Wanping. Aunque Shimura regresó ileso poco después, el mando japonés mantuvo el ultimátum y el coronel Ji
+              Xingwen (219.º Regimiento, 29.º Ejército) rechazó la entrada.</p>
           </div>
-          <p class="zhline">1937年7月7日 — 卢沟桥事变 — 抗日战争全面爆发</p>
-          <p>La noche del 7 de julio de 1937, fuerzas del Ejército Imperial Japonés exigieron registrar la ciudad amurallada de Wanping junto al puente de Lugouqiao. Combates como soldado del <b>219.º Regimiento, 37.ª División</b>, bajo el mando del coronel <b>Ji Xingwen (吉星文)</b>.</p>
-          <div class="facts">
-            10 batallas históricas · 7 teatros 3D · armamento real de 1937 (fusil Chiang Kai-shek, Mauser C96, sable Dadao con parry, subfusil MP-18, ametralladora Tipo 24) y uniformes del Ejército Imperial Japonés.
+          <div class="step">
+            <b>2. 8 de julio de 1937 (04:50) — El bombardeo al amanecer y el mayor Jin Zhenzhong</b>
+            <p>El coronel Renya Mutaguchi autorizó el fuego de artillería sobre Wanping y el puente ferroviario. El
+              mayor
+              Jin Zhenzhong resultó herido encabezando a los defensores sobre la muralla y el puente, pero permaneció al
+              mando sosteniendo la posición.</p>
           </div>
-          <div id="introMedals" class="medalsRow"></div>
-          <div class="introActions">
-            <button type="button" class="btn primaryCta" id="startBtn">COMIENZA LA DEFENSA</button>
-            <button type="button" class="btn secondary hidden" id="continueCampaignBtn">CONTINUAR CAMPAÑA</button>
-            <button type="button" class="btn secondary" id="skipIntroStartBtn">COMBATE DIRECTO</button>
-            <button type="button" class="btn secondary" id="openCodexIntroBtn">CRÓNICA 1937–1945</button>
+          <div class="step">
+            <b>3. 8–9 de julio de 1937 — El contraataque nocturno del Escuadrón de Dadao (大刀队)</b>
+            <p>Armados con fusiles Chiang Kai-shek, pistolas Mauser C96 y pesados sables dadao, destacamentos del 29.º
+              Ejército asaltaron bajo la lluvia las posiciones japonesas en el puente ferroviario norte y recuperaron
+              temporalmente el extremo occidental.</p>
           </div>
-        </section>
-        <section class="introBoard" aria-label="Tablero de despliegue">
-          <div class="boardTitle">ORDEN DE DESPLIEGUE · 作战部署</div>
-          <div class="menuGrid">
-            <div class="menuRow">
-              <span>MODO</span>
-              <div class="pillGroup" id="modePills">
-                <button type="button" class="pillBtn active" data-mode="campaign">Historia (10 Batallas)</button>
-                <button type="button" class="pillBtn" data-mode="survival">Supervivencia (无尽抗战)</button>
-              </div>
-            </div>
-            <div class="menuRow menuRowCol" id="chapterPickRow">
-              <span>TEATRO / BATALLA INICIAL</span>
-              <div class="pillGroup chapterGrid" id="chapterPills">
-                <button type="button" class="pillBtn active" data-ch="0">1 · 7 Jul Lugouqiao</button>
-                <button type="button" class="pillBtn" data-ch="1">2 · 8 Jul Wanping</button>
-                <button type="button" class="pillBtn" data-ch="2">3 · 9 Jul Puente Ferrov.</button>
-                <button type="button" class="pillBtn" data-ch="3">4 · 28 Jul Nanyuan</button>
-                <button type="button" class="pillBtn" data-ch="4">5 · Sep 37 Pingxingguan</button>
-                <button type="button" class="pillBtn" data-ch="5">6 · Oct 37 Shanghái Sihang</button>
-                <button type="button" class="pillBtn" data-ch="6">7 · Abr 38 Tai'erzhuang</button>
-                <button type="button" class="pillBtn" data-ch="7">8 · Ago 40 Cien Reg.</button>
-                <button type="button" class="pillBtn" data-ch="8">9 · 1941 Changsha</button>
-                <button type="button" class="pillBtn" data-ch="9">10 · 1945 Victoria Final</button>
-              </div>
-            </div>
-            <div class="menuRow">
-              <span>DIFICULTAD</span>
-              <div class="pillGroup" id="diffPills">
-                <button type="button" class="pillBtn" data-diff="easy">Recluta</button>
-                <button type="button" class="pillBtn active" data-diff="normal">Soldado</button>
-                <button type="button" class="pillBtn" data-diff="hard">Veterano 1937</button>
-              </div>
-            </div>
-            <div id="recordBanner">RÉCORDS LOCALES — Campaña: 0 pts · Supervivencia: 0 pts (Oleada 0)</div>
+          <div class="step">
+            <b>4. 11–30 de julio de 1937 — La falsa tregua, el sacrificio en Nanyuan y la caída de Beiping</b>
+            <p>Japón aprovechó las negociaciones locales para trasladar divisiones de Manchuria y Corea. El 28 de julio
+              atacó masivamente Beiping: en la defensa de Nanyuan cayeron los generales <b>Tong Linge (佟麟阁)</b> y
+              <b>Zhao
+                Dengyu (赵登郁)</b>. El 29 de julio cayó Beiping y el 30 de julio Tianjin.</p>
           </div>
-          <div class="keys">
-            <b>WASD</b> mover · <b>Espacio</b> saltar · <b>C</b> agachar · <b>V</b> cámara 1.ª/3.ª · <b>Clic izq.</b> fuego · <b>Der./Q</b> apuntar o parry<br>
-            <b>1–4</b> armas · <b>I/Tab</b> mochila · <b>T</b> escuadrón · <b>G</b> granada · <b>X</b> molotov · <b>H</b> vendaje · <b>B</b> mortero · <b>F</b> MG · <b>R</b> recargar · <b>E</b> usar · <b>ESC</b> pausa
+          <div class="step">
+            <b>5. 25 de septiembre de 1937 — Batalla de Pingxingguan (平型关大捷) en Shanxi</b>
+            <p>En el desfiladero bajo la Gran Muralla interior en Shanxi, la 115.ª División del 8.º Ejército de Ruta
+              emboscó una columna de suministros de la 5.ª División japonesa, destruyendo cientos de camiones y logrando
+              la primera gran victoria táctica del Frente Unido chino.</p>
           </div>
-        </section>
+          <div class="step">
+            <b>6. 26–30 de octubre de 1937 — Defensa del Almacén Sihang (四行仓库) en Shanghái</b>
+            <p>Para cubrir la retirada del ejército chino en la batalla de Shanghái, el teniente coronel Xie Jinyuan y
+              el
+              1.º Batallón del 524.º Regimiento —conocidos como los «Cuatrocientos/Ochocientos Héroes»— resistieron
+              cuatro
+              días frente a la orilla del río Suzhou bajo fuego constante.</p>
+          </div>
+          <div class="step">
+            <b>7. Marzo–abril de 1938 — Batalla de Tai'erzhuang (台儿庄大捷)</b>
+            <p>En la ciudad amurallada de Tai'erzhuang junto al Gran Canal, las fuerzas del general Li Zongren y Chi
+              Fengcheng cercaron y derrotaron en combates callejeros a dos divisiones imperiales japonesas, rompiendo el
+              mito de su invencibilidad.</p>
+          </div>
+          <div class="step">
+            <b>8. Agosto–diciembre de 1940 — Ofensiva de los Cien Regimientos (百团大战)</b>
+            <p>Coordinada por el general Peng Dehuai en el norte de China, más de cien regimientos atacaron
+              simultáneamente líneas férreas, túneles, minas y fortines japoneses —especialmente el ferrocarril Zhengtai
+              en Shanxi—, cortando sus líneas logísticas.</p>
+          </div>
+          <div class="step">
+            <b>9. 1939–1942 — Batallas de Changsha (长沙会战) y la táctica Tianlu («Trampa de Fuego»)</b>
+            <p>El general Xue Yue y el 9.º Teatro de Operaciones repelieron tres grandes ofensivas japonesas sobre
+              Changsha atrayendo a las columnas invasoras al valle del río Miluo y destruyendo sus líneas de
+              abastecimiento bajo la lluvia.</p>
+          </div>
+          <div class="step">
+            <b>10. Abril–octubre de 1945 — Hunan Occidental y rendición japonesa en la Ciudad Prohibida</b>
+            <p>Tras la victoria china en la campaña de Hunan Occidental (Zhijiang), Japón capituló en 1945 y el <b>10 de
+                octubre de 1945</b> firmó el acta formal de rendición del norte de China en el Palacio Imperial de
+              Beiping. Los leones de Lugouqiao permanecen hoy como testimonio histórico.</p>
+          </div>
+        </div>
+        <button class="btn" id="closeCodexBtn">VOLVER</button>
       </div>
     </div>
-  </div>
-
-  <div id="pause" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
-    <div class="card" style="text-align:center">
-      <div class="kicker">PAUSA</div>
-      <h2 id="pauseTitle">卢沟桥 1937</h2>
-      <p>La batalla está en suspenso.</p>
-      <div class="settingsRow">
-        <label for="sensRange"><span>Sensibilidad del ratón</span><span id="sensVal">1.00×</span></label>
-        <input type="range" id="sensRange" min="0.2" max="2.5" step="0.05" value="1.0">
-      </div>
-      <div class="settingsRow">
-        <label for="musicRange"><span>Volumen música</span><span id="musicVal">45%</span></label>
-        <input type="range" id="musicRange" min="0" max="1" step="0.05" value="0.45">
-      </div>
-      <div class="settingsRow">
-        <label for="sfxRange"><span>Volumen efectos</span><span id="sfxVal">100%</span></label>
-        <input type="range" id="sfxRange" min="0" max="1" step="0.05" value="1.0">
-      </div>
-      <div class="settingsRow">
-        <label for="voiceRange"><span>Volumen narración (ES)</span><span id="voiceVal">95%</span></label>
-        <input type="range" id="voiceRange" min="0" max="1" step="0.05" value="0.95">
-      </div>
-      <div class="settingsRow">
-        <label><span>Calidad gráfica</span></label>
-        <div class="pillGroup" id="gfxPills" style="justify-content:center">
-          <button type="button" class="pillBtn" data-gfx="low">Fluido</button>
-          <button type="button" class="pillBtn active" data-gfx="med">Equilibrado</button>
-          <button type="button" class="pillBtn" data-gfx="high">Alto</button>
-        </div>
-      </div>
-      <div>
-        <button type="button" class="btn" id="resumeBtn">CONTINUAR</button>
-        <button type="button" class="btn secondary" id="muteBtn">AUDIO: SÍ</button>
-        <button type="button" class="btn secondary" id="fpsBtn">FPS: NO</button>
-        <button type="button" class="btn secondary" id="touchBtn">TÁCTIL: AUTO</button>
-        <button type="button" class="btn secondary" id="highContrastBtn" aria-pressed="false">ALTO CONTRASTE: NO</button>
-        <button type="button" class="btn secondary" id="largeSubsBtn" aria-pressed="false">SUBTÍTULOS GRANDES: NO</button>
-        <button type="button" class="btn secondary" id="pauseRestartBtn">REINTENTAR CAPÍTULO</button>
-        <button type="button" class="btn secondary" id="pauseMenuBtn">MENÚ PRINCIPAL</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="gameover" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="gameoverTitle">
-    <div class="card">
-      <div class="kicker">CAÍDO EN COMBATE</div>
-      <h2 id="gameoverTitle">寸土不让</h2>
-      <p class="zhline">“Ni un palmo de tierra será cedido.”</p>
-      <p>Tu nombre se suma al de los defensores chinos en la Guerra de Resistencia (抗日战争). La lucha continuó ocho años a
-        lo largo de todo el país hasta la victoria de 1945.</p>
-      <div id="gameoverRecord"></div>
-      <div class="statsBox" id="gameoverStats"></div>
-      <div id="gameoverMedals" class="medalsRow"></div>
-      <div>
-        <button class="btn" id="retryBtn">REINTENTAR CAPÍTULO</button>
-        <button class="btn secondary" id="gameoverMenuBtn">MENÚ PRINCIPAL</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="outro" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="outroTitle">
-    <div class="card">
-      <div class="kicker">VICTORIA HISTÓRICA · 1937–1945</div>
-      <h2 id="outroTitle">抗战胜利 · China Liberada</h2>
-      <p class="zhline">1937年7月 · 卢沟桥起 · 1945年抗战胜利</p>
-      <p>Combatiste desde la noche del 7 de julio de 1937 en Lugouqiao, el contraataque del Escuadrón de Dadao y la
-        defensa de Wanping hasta la emboscada de Pingxingguan, el Almacén Sihang en Shanghái, la victoria de
-        Tai'erzhuang, la Ofensiva de los Cien Regimientos, Changsha y la contraofensiva final en Hunan Occidental.</p>
-      <p>Tras ocho años de resistencia total de toda la nación china —con más de veinte millones de bajas—, las fuerzas
-        invasoras fueron derrotadas y Japón firmó su rendición oficial en Beiping el <b>10 de octubre de 1945</b>.</p>
-      <div id="outroRecord"></div>
-      <div class="statsBox" id="outroStats"></div>
-      <div id="outroMedals" class="medalsRow"></div>
-      <div>
-        <button class="btn" id="againBtn">NUEVA CAMPAÑA</button>
-        <button class="btn secondary" id="openCodexOutroBtn">CRÓNICA HISTÓRICA COMPLETA</button>
-        <button class="btn secondary" id="outroMenuBtn">MENÚ PRINCIPAL</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="codex" class="overlay hidden" style="z-index:35" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
-    <div class="card wide">
-      <div class="kicker">ARCHIVO HISTÓRICO DOCUMENTADO · 抗日战争 1937–1945</div>
-      <h2 id="codexTitle">Crónica 1937–1945</h2>
-      <div class="date">DEL INCIDENTE DEL PUENTE DE MARCO POLO A LA RENDICIÓN EN BEIPING</div>
-      <div class="timeline">
-        <div class="step">
-          <b>1. 7 de julio de 1937 (22:40) — El pretexto de Shimura Kikujiro y el ultimátum a Wanping</b>
-          <p>Durante maniobras nocturnas cerca del puente de Lugouqiao, la compañía japonesa del mayor Ichiki Kiyonao
-            denunció la supuesta desaparición del soldado Shimura Kikujiro y exigió registrar la ciudad fortificada de
-            Wanping. Aunque Shimura regresó ileso poco después, el mando japonés mantuvo el ultimátum y el coronel Ji
-            Xingwen (219.º Regimiento, 29.º Ejército) rechazó la entrada.</p>
-        </div>
-        <div class="step">
-          <b>2. 8 de julio de 1937 (04:50) — El bombardeo al amanecer y el mayor Jin Zhenzhong</b>
-          <p>El coronel Renya Mutaguchi autorizó el fuego de artillería sobre Wanping y el puente ferroviario. El mayor
-            Jin Zhenzhong resultó herido encabezando a los defensores sobre la muralla y el puente, pero permaneció al
-            mando sosteniendo la posición.</p>
-        </div>
-        <div class="step">
-          <b>3. 8–9 de julio de 1937 — El contraataque nocturno del Escuadrón de Dadao (大刀队)</b>
-          <p>Armados con fusiles Chiang Kai-shek, pistolas Mauser C96 y pesados sables dadao, destacamentos del 29.º
-            Ejército asaltaron bajo la lluvia las posiciones japonesas en el puente ferroviario norte y recuperaron
-            temporalmente el extremo occidental.</p>
-        </div>
-        <div class="step">
-          <b>4. 11–30 de julio de 1937 — La falsa tregua, el sacrificio en Nanyuan y la caída de Beiping</b>
-          <p>Japón aprovechó las negociaciones locales para trasladar divisiones de Manchuria y Corea. El 28 de julio
-            atacó masivamente Beiping: en la defensa de Nanyuan cayeron los generales <b>Tong Linge (佟麟阁)</b> y <b>Zhao
-              Dengyu (赵登郁)</b>. El 29 de julio cayó Beiping y el 30 de julio Tianjin.</p>
-        </div>
-        <div class="step">
-          <b>5. 25 de septiembre de 1937 — Batalla de Pingxingguan (平型关大捷) en Shanxi</b>
-          <p>En el desfiladero bajo la Gran Muralla interior en Shanxi, la 115.ª División del 8.º Ejército de Ruta
-            emboscó una columna de suministros de la 5.ª División japonesa, destruyendo cientos de camiones y logrando
-            la primera gran victoria táctica del Frente Unido chino.</p>
-        </div>
-        <div class="step">
-          <b>6. 26–30 de octubre de 1937 — Defensa del Almacén Sihang (四行仓库) en Shanghái</b>
-          <p>Para cubrir la retirada del ejército chino en la batalla de Shanghái, el teniente coronel Xie Jinyuan y el
-            1.º Batallón del 524.º Regimiento —conocidos como los «Cuatrocientos/Ochocientos Héroes»— resistieron cuatro
-            días frente a la orilla del río Suzhou bajo fuego constante.</p>
-        </div>
-        <div class="step">
-          <b>7. Marzo–abril de 1938 — Batalla de Tai'erzhuang (台儿庄大捷)</b>
-          <p>En la ciudad amurallada de Tai'erzhuang junto al Gran Canal, las fuerzas del general Li Zongren y Chi
-            Fengcheng cercaron y derrotaron en combates callejeros a dos divisiones imperiales japonesas, rompiendo el
-            mito de su invencibilidad.</p>
-        </div>
-        <div class="step">
-          <b>8. Agosto–diciembre de 1940 — Ofensiva de los Cien Regimientos (百团大战)</b>
-          <p>Coordinada por el general Peng Dehuai en el norte de China, más de cien regimientos atacaron
-            simultáneamente líneas férreas, túneles, minas y fortines japoneses —especialmente el ferrocarril Zhengtai
-            en Shanxi—, cortando sus líneas logísticas.</p>
-        </div>
-        <div class="step">
-          <b>9. 1939–1942 — Batallas de Changsha (长沙会战) y la táctica Tianlu («Trampa de Fuego»)</b>
-          <p>El general Xue Yue y el 9.º Teatro de Operaciones repelieron tres grandes ofensivas japonesas sobre
-            Changsha atrayendo a las columnas invasoras al valle del río Miluo y destruyendo sus líneas de
-            abastecimiento bajo la lluvia.</p>
-        </div>
-        <div class="step">
-          <b>10. Abril–octubre de 1945 — Hunan Occidental y rendición japonesa en la Ciudad Prohibida</b>
-          <p>Tras la victoria china en la campaña de Hunan Occidental (Zhijiang), Japón capituló en 1945 y el <b>10 de
-              octubre de 1945</b> firmó el acta formal de rendición del norte de China en el Palacio Imperial de
-            Beiping. Los leones de Lugouqiao permanecen hoy como testimonio histórico.</p>
-        </div>
-      </div>
-      <button class="btn" id="closeCodexBtn">VOLVER</button>
-    </div>
-  </div>
   </main>
 
   <script type="importmap">

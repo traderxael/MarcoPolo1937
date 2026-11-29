@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DECK_TOP, SQUAD_ORDERS } from './config.js';
+import { DECK_TOP, SQUAD_ORDERS, getChineseUnitForTheater } from './config.js';
 import { $, S } from './state.js';
 import { fitModel, makeLiving, mat } from './world.js';
 import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
@@ -88,6 +88,23 @@ function buildProceduralDefender() {
 }
 
 export function applySquadModels() {
+  // Dispose previous defender instances cleanly when swapping theaters/historical units
+  if (S.defenders.length) {
+    for (const d of S.defenders) {
+      if (d.animCtrl) d.animCtrl.dispose();
+      if (d.living) d.living.dispose();
+      if (d.s) S.scene.remove(d.s);
+    }
+    S.defenders.length = 0;
+    for (let i = S.playerBoxes.length - 1; i >= 0; i--) {
+      if (S.playerBoxes[i]?.isDefender) S.playerBoxes.splice(i, 1);
+    }
+  }
+
+  const unit = getChineseUnitForTheater(S.currentTheater, S.wave);
+  const srcModel = S.ASSETS[unit.assetKey] || S.ASSETS.chinese;
+  const srcAnims = S.ASSET_ANIMS[unit.assetKey] || S.ASSET_ANIMS.chinese;
+
   const specs = [
     { x: 41, z:  3.5, fallen: false, advX: 19, advZ:  2.5 },
     { x: 29, z: -2.1, fallen: false, advX: 15, advZ: -2.1 },
@@ -96,12 +113,12 @@ export function applySquadModels() {
   specs.forEach((spSpec, i) => {
     const wrap = new THREE.Group();
     let living = null, animCtrl = null, chRigged = false, soldierMesh = null;
-    if (S.ASSETS.chinese) {
-      chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
-      soldierMesh = fitModel(S.ASSETS.chinese, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
+    if (srcModel) {
+      chRigged = hasRiggedAnimations(srcModel, srcAnims);
+      soldierMesh = fitModel(srcModel, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: chRigged ? 0xffffff : 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
       wrap.add(soldierMesh);
       if (chRigged) {
-        animCtrl = createAnimController(soldierMesh, S.ASSET_ANIMS.chinese);
+        animCtrl = createAnimController(soldierMesh, srcAnims);
       } else {
         living = makeLiving(soldierMesh, { rimColor: 0x8ec8ff, rimInt: 0.36 });
       }
@@ -129,9 +146,13 @@ export function applySquadModels() {
       if (chRigged && soldierMesh) {
         riflePivot.userData.boneAttached = Boolean(attachToBone(soldierMesh, 'RightHand', riflePivot, [0, -0.04, 0.14], [0.06, 0, 0]));
         if (!riflePivot.userData.boneAttached) { riflePivot.position.set(0.22, 1.02, 0.24); wrap.add(riflePivot); }
-        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), mat(0xc9261d, 0.72));
-        if (attachToBone(soldierMesh, 'Spine2', ribbon, [0.06, 0.04, -0.19], [0, 0, -0.35])) {
-          wrap.userData.ribbonMesh = ribbon;
+        if (unit.hasDadaoBack) {
+          const scab = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.72, 0.024), mat(0x3a2618, 0.78));
+          attachToBone(soldierMesh, 'Spine2', scab, [0.02, 0.04, -0.17], [0, 0, -0.42]);
+          const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), mat(0xc9261d, 0.72));
+          if (attachToBone(soldierMesh, 'Spine2', ribbon, [0.16, 0.24, -0.19], [0, 0, -0.35])) {
+            wrap.userData.ribbonMesh = ribbon;
+          }
         }
       } else {
         addChinese29thGear(gearOff);

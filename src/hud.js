@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COMMANDER_PORTRAITS, MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFINGS, WEAPONS } from './config.js';
+import { COMMANDER_PORTRAITS, MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFINGS, WEAPONS, getChineseUnitForTheater } from './config.js';
 import { $, S, addScore } from './state.js';
 import { playMedalSound, playRadioChirp, playStreakSound, playSupply } from './audio.js';
 import { speakNarration } from './voice.js';
@@ -401,6 +401,7 @@ export function updateHUD() {
   if ($('bandageCount')) $('bandageCount').textContent = S.bandages;
   if ($('mortarCount')) $('mortarCount').textContent = S.mortarStrikes;
   if ($('scoreVal')) $('scoreVal').textContent = S.stats.score;
+  if ($('unitBadge')) $('unitBadge').textContent = getChineseUnitForTheater(S.currentTheater, S.wave).badge;
   if ($('squadHud')) $('squadHud').textContent = `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`;
   const remaining = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
   if ($('enemyCount')) $('enemyCount').textContent = remaining;

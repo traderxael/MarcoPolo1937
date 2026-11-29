@@ -16,6 +16,8 @@
     "enemy_officer": "./models/soldado_japones_oficial_rig.glb",
     "enemy_sniper": "./models/soldado_japones_tirador_rig.glb",
     "chinese": "./models/soldado_chino_rig.glb",
+    "chinese_m35": "./models/soldado_chino_m35_rig.glb",
+    "chinese_8route": "./models/soldado_chino_8route_rig.glb",
     "tankette": "./models/tanqueta_tipo94.glb",
     "mp18": "./models/mp18_ref.glb",
     "cannon": "./models/canon_tipo92.glb",
