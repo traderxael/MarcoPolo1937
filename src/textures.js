@@ -224,6 +224,16 @@ export function createPBRTextures() {
     roughness: 0.92,
     metalness: 0.04
   });
+  const wallNrmCvs = heightToNormalCanvas(wBmp, 2.2);
+  const parapetMat = new THREE.MeshStandardMaterial({
+    map: makeTex(wCol, 34, 1, true),
+    bumpMap: makeTex(wBmp, 34, 1, false),
+    bumpScale: 0.038,
+    normalMap: makeTex(wallNrmCvs, 34, 1, false),
+    normalScale: new THREE.Vector2(0.72, 0.72),
+    roughness: 0.90,
+    metalness: 0.04
+  });
 
   // 3. Sandbag woven burlap
   const [sCol, xsCol] = makeCanvas(128, 128);
@@ -507,6 +517,7 @@ export function createPBRTextures() {
   return {
     cobbleMat,
     wallMat,
+    parapetMat,
     sandMat,
     brickMat,
     concreteMat,
@@ -566,4 +577,43 @@ export function createBattlefieldEnvMap(renderer) {
   eqTex.dispose();
   pmrem.dispose();
   return envTex;
+}
+
+export function makeRadialGlowTexture(innerRgba = 'rgba(255,210,140,0.95)', midRgba = 'rgba(255,165,80,0.28)') {
+  const [cvs, ctx] = makeCanvas(128, 128);
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+  g.addColorStop(0.0, innerRgba);
+  g.addColorStop(0.35, midRgba);
+  g.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function makeMoonSurfaceTexture() {
+  const [cvs, ctx] = makeCanvas(256, 256);
+  ctx.fillStyle = '#dce4f4';
+  ctx.fillRect(0, 0, 256, 256);
+  const craters = [
+    [72, 86, 28, 'rgba(130,142,168,0.42)'],
+    [138, 108, 36, 'rgba(118,132,158,0.48)'],
+    [176, 72, 22, 'rgba(140,152,176,0.35)'],
+    [98, 162, 30, 'rgba(124,136,162,0.44)'],
+    [168, 174, 18, 'rgba(136,148,172,0.38)'],
+    [54, 144, 16, 'rgba(146,158,182,0.32)'],
+    [124, 52, 20, 'rgba(128,140,164,0.36)']
+  ];
+  for (const [cx, cy, r, col] of craters) {
+    const gr = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r);
+    gr.addColorStop(0, col);
+    gr.addColorStop(0.75, 'rgba(165,176,202,0.20)');
+    gr.addColorStop(1, 'rgba(220,228,244,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(cvs);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }

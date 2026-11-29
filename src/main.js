@@ -1133,10 +1133,22 @@ function animate() {
           if (pM35) {
             pM35.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
           }
-          S.avatarSword.visible = (S.current === 'sword');
-          if (S.avatarSword.visible) {
-            const sw = Math.sin(S.meleeSwing * Math.PI);
-            S.avatarSword.rotation.set(0.32 + sw * 1.25, 0.12 + sw * 0.65, 0.32 - sw * 0.55);
+          if (S.avatarWeapons) {
+            S.avatarSword.visible = false;
+            for (const [k, obj] of Object.entries(S.avatarWeapons)) {
+              if (obj) obj.visible = (k === S.current && !S.mgMounted);
+            }
+            const sp = S.avatarWeapons.sword?.userData?.swingPivot;
+            if (sp) {
+              const sw = Math.sin(S.meleeSwing * Math.PI);
+              sp.rotation.set(sw * 1.25, sw * 0.45, -sw * 0.35);
+            }
+          } else {
+            S.avatarSword.visible = (S.current === 'sword');
+            if (S.avatarSword.visible) {
+              const sw = Math.sin(S.meleeSwing * Math.PI);
+              S.avatarSword.rotation.set(0.32 + sw * 1.25, 0.12 + sw * 0.65, 0.32 - sw * 0.55);
+            }
           }
         }
       }
@@ -1448,6 +1460,8 @@ window.__demo = {
   setPos: (x, z, feetY = DECK_TOP) => { S.player.feetY = feetY; S.player.pos.set(x, feetY + S.eyeHeight, z); S.player.velY = 0; S.player.onGround = true; },
   enemyHP: () => S.enemies.map(e => Math.round(e.userData.hp)),
   shoot: () => shoot(),
+  switchWeapon: (w) => switchWeapon(w),
+  reload: () => startReload(),
   skipCinematic: () => { if (S.cinematic) endCinematic(); if (S.tacticalBrief) closeTacticalBriefing(); },
   beginDirect: () => beginGame(true),
   openShop: () => openShop(() => startWave(S.wave + 1)),

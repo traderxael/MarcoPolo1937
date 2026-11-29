@@ -41,7 +41,7 @@
     <div id="storySub" aria-live="polite"><b id="storySpeaker"></b><span id="storyText"></span></div>
     <div id="bossBarWrap" class="hidden">
       <div id="bossName">九四式轻装甲车 · TANQUETA TIPO 94 TE-KE</div>
-      <div class="bar" style="width:320px;margin:0 auto">
+      <div class="bar" style="width:100%;max-width:300px;margin:0 auto">
         <div id="bossBar"></div>
       </div>
       <div id="bossParts">
@@ -76,6 +76,7 @@
     </div>
     <div id="dirDmg"></div>
     <div id="hitmarker"></div>
+    <div id="reloadWrap" aria-hidden="true"><div id="reloadBar"></div></div>
     <div id="fpsBox" class="panel hidden">FPS: --</div>
     <div id="bottomleft" class="panel">
       <div class="lbl">BLINDAJE / SALUD <span id="camTag" style="color:#b9b4a6;margin-left:8px;">[1.ª PERSONA ·
@@ -89,6 +90,12 @@
       </div>
     </div>
     <div id="bottomright" class="panel">
+      <div id="weaponSlots" aria-label="Armas equipadas">
+        <span class="wSlot active" data-w="rifle"><b>1</b> Fusil</span>
+        <span class="wSlot" data-w="pistol"><b>2</b> C96</span>
+        <span class="wSlot" data-w="sword"><b>3</b> Dadao</span>
+        <span class="wSlot locked" data-w="mp18"><b>4</b> MP-18</span>
+      </div>
       <div id="wname">中正式步枪 · Fusil Automático</div>
       <div class="ammoRow"><button type="button" id="invHudBtn" class="invHudBtn"
           aria-label="Abrir inventario de campaña">MOCHILA [I] <b id="invBadgeCount">4/12</b></button>
@@ -106,9 +113,7 @@
           <div id="mgHeatBar"></div>
         </div>
       </div>
-      <div class="hint">1–4 armas · I/Tab inventario · Mantén clic izq. ráfaga · Der./Q apuntar · V cámara · Espacio
-        saltar · C agachar · T escuadrón · G granada · X molotov · H vendaje · B mortero · F ametralladora · R recargar
-        · E suministros/botín</div>
+      <div class="hint">[V] Cámara · [I] Mochila · [T] Escuadrón · [R] Recargar · [F] MG · [E] Suministros · [P] Pausa</div>
     </div>
     <div id="lockHint" aria-live="polite">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
     <div id="interactPrompt" aria-live="polite"></div>

@@ -225,6 +225,16 @@ export function updateCrosshair(dt, isMoving) {
     _lastChGapStr = gapStr;
     ch.style.setProperty('--ch-gap', gapStr);
   }
+  const rw = $('reloadWrap'), rb = $('reloadBar');
+  if (rw && rb) {
+    if (S.reloadTimer > 0 && S.reloadDuration > 0) {
+      const pct = Math.max(0, Math.min(100, Math.round((1 - S.reloadTimer / S.reloadDuration) * 100)));
+      rb.style.width = pct + '%';
+      rw.style.opacity = '1';
+    } else {
+      rw.style.opacity = '0';
+    }
+  }
 }
 
 export function getCrosshairState() {
@@ -331,6 +341,12 @@ export function updateHUD() {
   if ($('squadHud')) $('squadHud').textContent = `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`;
   const remaining = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
   if ($('enemyCount')) $('enemyCount').textContent = remaining;
+  const slots = document.querySelectorAll('#weaponSlots .wSlot');
+  for (const el of slots) {
+    const wk = el.dataset.w;
+    el.classList.toggle('active', wk === S.current && !S.mgMounted);
+    el.classList.toggle('locked', wk === 'mp18' && !S.mp18Owned);
+  }
 }
 
 export function drawRadar() {

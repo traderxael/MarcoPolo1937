@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CHAPTER_ATMOSPHERE, DECK_TOP, WANPING_TOP } from './config.js';
 import { S } from './state.js';
-import { createBattlefieldEnvMap, createPBRTextures, makeBannerMaterial, makeROCFlagMaterial } from './textures.js';
+import { createBattlefieldEnvMap, createPBRTextures, makeBannerMaterial, makeMoonSurfaceTexture, makeRadialGlowTexture, makeROCFlagMaterial } from './textures.js';
 import { createPostFX } from './postfx.js';
 import { initPools, spawnFireParticle, spawnPooledImpact } from './pools.js';
 import { cloneSkinnedModel } from './anim.js';
@@ -529,6 +529,7 @@ export function resetWorldProps() {
   for (const l of S.lanterns) {
     l.intact = true;
     if (l.mesh) l.mesh.visible = true;
+    if (l.glowSprite) l.glowSprite.visible = true;
     if (l.light) l.light.intensity = l.baseInt;
   }
 }
@@ -624,11 +625,24 @@ function buildBridgeTheater() {
   ctx.floorZones.push({ minX: -62, maxX: 62, minZ: -5.0, maxZ: 5.0, y: DECK_TOP });
 
   // Stone parapets: split north parapet at x = 44..54 to allow walking onto the Railway Bridge causeway
+  const paraMat = S.pbr.parapetMat || wallMat;
+  const copingMat = mat(0x7c7466, 0.85, 0.05);
   ctx.worldColliders.push(
-    box(106, 1.1, 0.75, wallMat, -9, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
-    box(8, 1.1, 0.75, wallMat, 58, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
-    box(124, 1.1, 0.75, wallMat, 0, 7.15, 4.72, ctx.root, { cast: true, receive: true })
+    box(106, 1.1, 0.75, paraMat, -9, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
+    box(8, 1.1, 0.75, paraMat, 58, 7.15, -4.72, ctx.root, { cast: true, receive: true }),
+    box(124, 1.1, 0.75, paraMat, 0, 7.15, 4.72, ctx.root, { cast: true, receive: true })
   );
+  // Stone coping trim & rhythmic balustrade posts between lion plinths
+  box(106, 0.12, 0.84, copingMat, -9, 7.72, -4.72, ctx.root, { receive: true });
+  box(8, 0.12, 0.84, copingMat, 58, 7.72, -4.72, ctx.root, { receive: true });
+  box(124, 0.12, 0.84, copingMat, 0, 7.72, 4.72, ctx.root, { receive: true });
+  for (let x = -52; x <= 52; x += 4) {
+    if (Math.abs(x % 8) === 0) continue;
+    for (const z of [-4.72, 4.72]) {
+      if (z < 0 && x > 43 && x < 55) continue;
+      box(0.28, 1.24, 0.86, copingMat, x, 7.22, z, ctx.root, { cast: true });
+    }
+  }
 
   // Piers + cutwaters
   for (let x = -55; x <= 55; x += 11) {
@@ -679,14 +693,34 @@ function buildBridgeTheater() {
   ctx.floorZones.push({ minX: 44.2, maxX: 54.8, minZ: -11.6, maxZ: -4.2, y: DECK_TOP });
 
   let lightCount = 0;
+  const postMat = mat(0x272a2e, 0.6, 0.7);
+  const capMat = mat(0x1f2226, 0.55, 0.65);
+  const lanternGlowTex = makeRadialGlowTexture('rgba(255,214,132,0.9)', 'rgba(255,148,54,0.28)');
+  const lanternPostGeo = new THREE.CylinderGeometry(0.035, 0.045, 0.72, 6);
+  const lanternCapGeo = new THREE.ConeGeometry(0.32, 0.16, 6);
   for (let x = -48; x <= 48; x += 12) {
     for (const z of [-4.72, 4.72]) {
+      const post = new THREE.Mesh(lanternPostGeo, postMat);
+      post.position.set(x, 8.06, z);
+      ctx.root.add(post);
+      const cap = new THREE.Mesh(lanternCapGeo, capMat);
+      cap.position.set(x, 8.64, z);
+      ctx.root.add(cap);
       const lamp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.26, 10, 8),
-        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.9, 0.4) })
+        new THREE.SphereGeometry(0.22, 10, 8),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.92, 0.42) })
       );
-      lamp.position.set(x, 8.4, z);
+      lamp.position.set(x, 8.42, z);
       ctx.root.add(lamp);
+      const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: lanternGlowTex,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      glowSprite.position.set(x, 8.42, z);
+      glowSprite.scale.setScalar(1.85);
+      ctx.root.add(glowSprite);
       let pl = null;
       if (lightCount < 3 && (x === -48 || x === 0 || x === 48) && z < 0) {
         pl = new THREE.PointLight(0xffa95c, 18, 26, 2);
@@ -694,7 +728,7 @@ function buildBridgeTheater() {
         ctx.root.add(pl);
         lightCount++;
       }
-      const item = { mesh: lamp, light: pl, baseInt: pl ? 18 : 0, intact: true };
+      const item = { mesh: lamp, glowSprite, light: pl, baseInt: pl ? 18 : 0, intact: true };
       lamp.userData.lantern = item;
       ctx.lanterns.push(item);
       ctx.shootableLanterns.push(lamp);
@@ -1345,12 +1379,43 @@ export function initWorld() {
   S.moonLight = moonLight;
   S.baseMoonInt = moonLight.intensity;
 
+  const moonTex = makeMoonSurfaceTexture();
   const moon = new THREE.Mesh(
     new THREE.SphereGeometry(11, 24, 16),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.32, 1.45) })
+    new THREE.MeshBasicMaterial({ map: moonTex, color: new THREE.Color(1.22, 1.28, 1.42) })
   );
   moon.position.set(-150, 130, -260);
   scene.add(moon);
+  const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeRadialGlowTexture('rgba(205,222,255,0.62)', 'rgba(130,162,230,0.18)'),
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+  moonHalo.position.set(-148, 129, -256);
+  moonHalo.scale.setScalar(56);
+  scene.add(moonHalo);
+
+  // Distant Beijing Western Hills silhouette ring on horizon
+  const ridgeSegs = 64, ridgeR = 250;
+  const ridgePos = [];
+  for (let i = 0; i < ridgeSegs; i++) {
+    const a0 = (i / ridgeSegs) * Math.PI * 2;
+    const a1 = ((i + 1) / ridgeSegs) * Math.PI * 2;
+    const h0 = 15 + Math.abs(Math.sin(a0 * 3.0 + 0.4) * 14 + Math.cos(a0 * 7.0) * 8);
+    const h1 = 15 + Math.abs(Math.sin(a1 * 3.0 + 0.4) * 14 + Math.cos(a1 * 7.0) * 8);
+    const x0 = Math.cos(a0) * ridgeR, z0 = Math.sin(a0) * ridgeR;
+    const x1 = Math.cos(a1) * ridgeR, z1 = Math.sin(a1) * ridgeR;
+    ridgePos.push(x0, -2, z0, x1, -2, z1, x0, h0, z0);
+    ridgePos.push(x1, -2, z1, x1, h1, z1, x0, h0, z0);
+  }
+  const ridgeGeo = new THREE.BufferGeometry();
+  ridgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(ridgePos, 3));
+  const ridgeMesh = new THREE.Mesh(
+    ridgeGeo,
+    new THREE.MeshBasicMaterial({ color: 0x0b101b, side: THREE.DoubleSide })
+  );
+  scene.add(ridgeMesh);
 
   // Stars
   const n = 700, pos = new Float32Array(n * 3);
@@ -1407,12 +1472,35 @@ export function initWorld() {
 function buildSkyTheatre(scene) {
   const grp = new THREE.Group();
   const beams = [];
-  const beamGeo = new THREE.ConeGeometry(8.5, 130, 12, 1, true);
+  const beamGeo = new THREE.ConeGeometry(9.0, 130, 16, 1, true);
   beamGeo.translate(0, 65, 0);
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xaec8ff,
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0xb8d0ff) } },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mvPos.xyz;
+        vNormalV = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewPos;
+      void main() {
+        float fresnel = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 2.2);
+        float vFade = smoothstep(1.0, 0.08, vUv.y) * smoothstep(0.0, 0.09, vUv.y);
+        float alpha = fresnel * vFade * 0.18;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `,
     transparent: true,
-    opacity: 0.085,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide

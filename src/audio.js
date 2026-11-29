@@ -229,7 +229,15 @@ export function playFootstep(theater = 'bridge', running = false) {
 
 export const playDryFire      = () => tone(1100, 0.03, 0.12, 'square');
 export const playReload       = () => playReloadStage(2);
-export const playHit          = (hs) => tone(hs ? 1420 : 340, 0.075, hs ? 0.24 : 0.16, hs ? 'triangle' : 'sine');
+export const playHit          = (hs) => {
+  tone(hs ? 1420 : 340, 0.075, hs ? 0.24 : 0.16, hs ? 'triangle' : 'sine');
+  if (hs) tone(2280, 0.095, 0.14, 'sine', 1760);
+};
+export const playCasingClink  = () => {
+  const f = 3800 + Math.random() * 700;
+  tone(f, 0.032, 0.038, 'sine', 2900);
+  setTimeout(() => tone(f * 0.88, 0.024, 0.022, 'sine', 2400), 95);
+};
 export const playHurt         = () => noiseBurst(0.14, 0.32, 380);
 export const playSupply       = () => { tone(520, 0.09, 0.18, 'triangle'); setTimeout(() => tone(780, 0.14, 0.18, 'triangle'), 90); };
 export const playWaveHorn     = () => { tone(293, 0.35, 0.12, 'sawtooth'); setTimeout(() => tone(440, 0.55, 0.14, 'sawtooth'), 320); };

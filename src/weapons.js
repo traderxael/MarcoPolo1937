@@ -3,7 +3,7 @@ import { DECK_TOP, DIFFS, WEAPONS } from './config.js';
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, damageSandbagCluster, fitModel, makeLiving, mat } from './world.js';
 import {
-  noiseBurst, playBandageSound, playDryFire, playExplosion, playGunshot, playHit, playHurt,
+  noiseBurst, playBandageSound, playCasingClink, playDryFire, playExplosion, playGunshot, playHit, playHurt,
   playMolotovShatter, playMortarWhistle, playParryClang, playReload, playReloadStage, playShatter,
   playSupply, tone
 } from './audio.js';
@@ -96,31 +96,45 @@ export function buildViewModels() {
 function buildFirstPersonArms() {
   const arms = new THREE.Group();
   arms.userData.isArms = true;
-  const sleeve = mat(0x5e684b, 0.92);
-  const cuff = mat(0x4b533b, 0.95);
-  const skin = mat(0xc29a72, 0.82);
+  const clothNorm = S.pbr?.clothNormal ? { normalMap: S.pbr.clothNormal, normalScale: new THREE.Vector2(0.35, 0.35) } : {};
+  const sleeveM = new THREE.MeshStandardMaterial({ color: 0x5c6648, roughness: 0.90, metalness: 0.02, ...clothNorm });
+  const cuffM = new THREE.MeshStandardMaterial({ color: 0x485038, roughness: 0.94, metalness: 0.02, ...clothNorm });
+  const skinM = mat(0xc29872, 0.78, 0.02);
+  const brassM = mat(0xbfa058, 0.35, 0.78);
 
-  // Brazo derecho (empuñadura)
-  const rightArm = new THREE.Group();
-  const rFore = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.105, 0.42), sleeve);
-  rFore.position.set(0.03, -0.04, 0.24);
-  const rCuff = new THREE.Mesh(new THREE.BoxGeometry(0.112, 0.112, 0.055), cuff);
-  rCuff.position.set(0.03, -0.04, 0.04);
-  const rHand = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.088, 0.11), skin);
-  rHand.position.set(0.01, -0.03, -0.03);
-  rightArm.add(rFore, rCuff, rHand);
+  const makeArmLimb = (isRight) => {
+    const grp = new THREE.Group();
+    const sx = isRight ? 1 : -1;
+    // Tapered forearm sleeve along +Z toward shoulder
+    const foreGeo = new THREE.CylinderGeometry(0.044, 0.056, 0.42, 10);
+    foreGeo.rotateX(Math.PI / 2);
+    const fore = new THREE.Mesh(foreGeo, sleeveM);
+    fore.position.set(sx * 0.026, -0.035, 0.23);
+    // Rolled cuff band + brass button
+    const cuffGeo = new THREE.CylinderGeometry(0.047, 0.047, 0.052, 10);
+    cuffGeo.rotateX(Math.PI / 2);
+    const cuff = new THREE.Mesh(cuffGeo, cuffM);
+    cuff.position.set(sx * 0.024, -0.032, 0.03);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), brassM);
+    btn.position.set(sx * 0.068, -0.030, 0.03);
+    // Sculpted palm + wrapped fingers + thumb
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.066, 0.052, 0.082), skinM);
+    palm.position.set(sx * 0.006, -0.026, -0.025);
+    const fingers = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.020, 0.058, 8), skinM);
+    fingers.rotation.z = Math.PI / 2;
+    fingers.position.set(0, -0.032, -0.062);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.034, 4, 6), skinM);
+    thumb.rotation.set(0.85, 0, sx * -0.55);
+    thumb.position.set(-sx * 0.032, -0.012, -0.038);
+    grp.add(fore, cuff, btn, palm, fingers, thumb);
+    return grp;
+  };
+
+  const rightArm = makeArmLimb(true);
   rightArm.position.set(0.36, -0.34, -0.20);
   rightArm.rotation.set(0.12, 0.14, 0);
 
-  // Brazo izquierdo (guardamanos / apoyo)
-  const leftArm = new THREE.Group();
-  const lFore = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.46), sleeve);
-  lFore.position.set(-0.04, -0.03, 0.24);
-  const lCuff = new THREE.Mesh(new THREE.BoxGeometry(0.108, 0.108, 0.055), cuff);
-  lCuff.position.set(-0.04, -0.03, 0.02);
-  const lHand = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.082, 0.105), skin);
-  lHand.position.set(0.01, -0.01, -0.04);
-  leftArm.add(lFore, lCuff, lHand);
+  const leftArm = makeArmLimb(false);
   leftArm.position.set(0.08, -0.34, -0.58);
   leftArm.rotation.set(0.14, -0.46, 0.15);
 
@@ -198,8 +212,16 @@ export function buildPlayerAvatar() {
   setupPlayerAvatarMesh();
 }
 
+export function syncAvatarWeapons() {
+  if (!S.avatarWeapons) return;
+  for (const [k, obj] of Object.entries(S.avatarWeapons)) {
+    if (obj) obj.visible = (k === S.current && !S.mgMounted);
+  }
+}
+
 export function setupPlayerAvatarMesh() {
   S.playerAvatarBody.clear();
+  S.avatarWeapons = null;
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
   if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
   let chRigged = false, playerMesh = null;
@@ -226,16 +248,52 @@ export function setupPlayerAvatarMesh() {
     S.playerGearRig.scale.setScalar(0.74);
     addChinese29thGear(pOff);
   } else if (playerMesh) {
+    const woodM = mat(0x5c3c22, 0.85), steelM = mat(0x282b2e, 0.45, 0.78), redM = mat(0xc9261d, 0.72);
+    // 1. Rifle
     const pRifle = new THREE.Group();
     pRifle.scale.setScalar(0.76);
-    const rStk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.68), mat(0x5c3c22, 0.85));
-    const rBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.85, 6), mat(0x282b2e, 0.45, 0.78));
+    const rStk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.68), woodM);
+    const rBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.85, 6), steelM);
     rBbl.rotation.x = Math.PI / 2; rBbl.position.set(0, 0.03, 0.38);
     pRifle.add(rStk, rBbl);
-    if (!attachToBone(playerMesh, 'RightHand', pRifle, [0, -0.04, 0.14], [0.06, 0, 0])) {
-      S.playerAvatarBody.remove(pRifle);
-    }
-    const pRib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), mat(0xc9261d, 0.72));
+    if (!attachToBone(playerMesh, 'RightHand', pRifle, [0, -0.04, 0.14], [0.06, 0, 0])) pRifle.visible = false;
+
+    // 2. Mauser C96 Pistol
+    const pPistol = new THREE.Group();
+    pPistol.scale.setScalar(0.76);
+    const pg = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.12, 0.055), woodM); pg.position.set(0, -0.05, -0.02);
+    const pb = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.28), steelM); pb.position.set(0, 0.02, 0.09);
+    pPistol.add(pg, pb);
+    if (!attachToBone(playerMesh, 'RightHand', pPistol, [0, -0.02, 0.10], [0.04, 0, 0])) pPistol.visible = false;
+
+    // 3. Dadao Broadsword (inner swingPivot preserves attachToBone quaternion)
+    const pSword = new THREE.Group();
+    pSword.scale.setScalar(0.84);
+    const swingPivot = new THREE.Group();
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.24, 6), woodM); sh.position.set(0, 0.06, 0);
+    const sg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.028, 0.055), steelM); sg.position.set(0, 0.18, 0);
+    const sbl = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.72, 0.018), mat(0xa2acb3, 0.35, 0.78)); sbl.position.set(0, 0.54, 0);
+    const stas = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.14, 0.015), redM); stas.position.set(0, -0.09, -0.02);
+    swingPivot.add(sh, sg, sbl, stas);
+    pSword.add(swingPivot);
+    pSword.userData.swingPivot = swingPivot;
+    if (!attachToBone(playerMesh, 'RightHand', pSword, [0, 0.02, 0.06], [0.55, 0, -0.12])) pSword.visible = false;
+
+    // 4. MP-18 Submachine gun with drum magazine
+    const pMp18 = new THREE.Group();
+    pMp18.scale.setScalar(0.74);
+    const mStk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.56), woodM);
+    const mShr = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.68, 8), steelM);
+    mShr.rotation.x = Math.PI / 2; mShr.position.set(0, 0.02, 0.34);
+    const mDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.045, 10), mat(0x1f2225, 0.45, 0.8));
+    mDrum.rotation.x = Math.PI / 2; mDrum.position.set(-0.11, 0.01, 0.14);
+    pMp18.add(mStk, mShr, mDrum);
+    if (!attachToBone(playerMesh, 'RightHand', pMp18, [0, -0.04, 0.14], [0.06, 0, 0])) pMp18.visible = false;
+
+    S.avatarWeapons = { rifle: pRifle, pistol: pPistol, sword: pSword, mp18: pMp18 };
+    syncAvatarWeapons();
+
+    const pRib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), redM);
     if (attachToBone(playerMesh, 'Spine2', pRib, [0.06, 0.04, -0.19], [0, 0, -0.35])) {
       pOff.userData.ribbonMesh = pRib;
     }
@@ -300,6 +358,7 @@ export function applyPlayerDamage(rawDmg, fromPos) {
   }
   S.player.hp -= dmg;
   S.damagePulse = Math.min(1.0, (S.damagePulse || 0) + 0.72);
+  if (S.playerAnimCtrl && S.playerAvatar?.visible) S.playerAnimCtrl.playOnce('hit', 0.06, 0.32);
   if (S.hooks.flashDamage) S.hooks.flashDamage();
   if (S.hooks.showDirDamage) S.hooks.showDirDamage(fromPos);
   playHurt();
@@ -357,6 +416,7 @@ export function switchWeapon(name) {
   S.fireTimer = 0; S.reloadTimer = 0; S.reloadStage = -1; S.meleeSwing = 0; S.aiming = false;
   for (const k in S.vmRes.groups) S.vmRes.groups[k].visible = (k === name);
   updateArmsPose(name);
+  syncAvatarWeapons();
   if (S.vmAnimCtrls?.[name]) S.vmAnimCtrls[name].playOnce('equip', 0.08, 0.25);
   if (S.hooks.showMsg) S.hooks.showMsg(WEAPONS[name].name, 1.1);
   if (S.hooks.updateHUD) S.hooks.updateHUD();
@@ -371,6 +431,7 @@ export function startReload() {
   S.aiming = false;
   playReloadStage(0);
   if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].playOnce('reload', 0.08, w.reload);
+  if (S.playerAnimCtrl && S.playerAvatar?.visible) S.playerAnimCtrl.playOnce('reload', 0.08, w.reload);
   if (S.hooks.showMsg) S.hooks.showMsg('RECARGANDO…', w.reload);
 }
 
@@ -623,6 +684,7 @@ export function resolveBulletHit(baseDmg, startPos, isMelee = false, weaponName 
     end = lanHits[0].point;
     if (item && item.intact) {
       item.intact = false; item.mesh.visible = false;
+      if (item.glowSprite) item.glowSprite.visible = false;
       if (item.light) item.light.intensity = 0;
       spawnPooledImpact(end, 0xffd27a, 6);
       playShatter(end);
@@ -727,8 +789,10 @@ export function shoot() {
   else {
     playGunshot(S.current);
     spawnMuzzleSmoke(muzzlePos());
+    setTimeout(() => playCasingClink(), 290 + Math.random() * 90);
   }
   if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].playOnce('fire', 0.04, 0.15);
+  if (S.playerAnimCtrl && S.playerAvatar?.visible) S.playerAnimCtrl.playOnce('fire', 0.05, w.melee ? 0.35 : 0.22);
   if (S.thirdPerson && S.playerAvatar.visible && !w.melee) {
     S.avatarFlash.visible = true; S.flashTimer = 0.048;
   } else {

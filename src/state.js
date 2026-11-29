@@ -208,6 +208,7 @@ export const S = {
   playerAvatarBody: null,
   avatarFlash: null,
   avatarSword: null,
+  avatarWeapons: null,
   playerLiving: null,
   enemies: [],
   enemyHitboxes: [],
