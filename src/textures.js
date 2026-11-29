@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 
-function makeCanvas(w, h) {
+function makeCanvas(w, h, { readback = false } = {}) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  return [c, c.getContext('2d')];
+  return [c, c.getContext('2d', { willReadFrequently: readback })];
+}
+
+function makeHeightCanvas(w, h) {
+  return makeCanvas(w, h, { readback: true });
 }
 
 function makeTex(canvas, repeatX = 1, repeatY = 1, isColor = true) {
@@ -143,7 +147,7 @@ export function createPBRTextures() {
   const size = 256;
   const [cCol, xCol] = makeCanvas(size, size);
   const [cRgh, xRgh] = makeCanvas(size, size);
-  const [cBmp, xBmp] = makeCanvas(size, size);
+  const [cBmp, xBmp] = makeHeightCanvas(size, size);
 
   xCol.fillStyle = '#4f4a41';
   xCol.fillRect(0, 0, size, size);
@@ -199,7 +203,7 @@ export function createPBRTextures() {
 
   // 2. Wanping aged grey-ochre stone masonry
   const [wCol, xwCol] = makeCanvas(256, 256);
-  const [wBmp, xwBmp] = makeCanvas(256, 256);
+  const [wBmp, xwBmp] = makeHeightCanvas(256, 256);
   xwCol.fillStyle = '#5c5448';
   xwCol.fillRect(0, 0, 256, 256);
   xwBmp.fillStyle = '#404040';
@@ -237,7 +241,7 @@ export function createPBRTextures() {
 
   // 3. Sandbag woven burlap
   const [sCol, xsCol] = makeCanvas(128, 128);
-  const [sBmp, xsBmp] = makeCanvas(128, 128);
+  const [sBmp, xsBmp] = makeHeightCanvas(128, 128);
   xsCol.fillStyle = '#8b7d5e';
   xsCol.fillRect(0, 0, 128, 128);
   xsBmp.fillStyle = '#808080';
@@ -264,7 +268,7 @@ export function createPBRTextures() {
 
   // 4. Aged Chinese grey-reddish brick (Sihang, Taierzhuang, Zhengtai blockhouse)
   const [bCol, xbCol] = makeCanvas(256, 256);
-  const [bBmp, xbBmp] = makeCanvas(256, 256);
+  const [bBmp, xbBmp] = makeHeightCanvas(256, 256);
   xbCol.fillStyle = '#3c3631';
   xbCol.fillRect(0, 0, 256, 256);
   xbBmp.fillStyle = '#383838';
@@ -296,7 +300,7 @@ export function createPBRTextures() {
   // 5. Reinforced concrete with shell-pockmarks & roughness variation (Sihang, 1945 bunkers)
   const [ctCol, xctCol] = makeCanvas(256, 256);
   const [ctRgh, xctRgh] = makeCanvas(256, 256);
-  const [ctBmp, xctBmp] = makeCanvas(256, 256);
+  const [ctBmp, xctBmp] = makeHeightCanvas(256, 256);
   xctCol.fillStyle = '#605e59';
   xctCol.fillRect(0, 0, 256, 256);
   xctRgh.fillStyle = '#cfcfcf';
@@ -329,7 +333,7 @@ export function createPBRTextures() {
   // 6. Mud & trench timber planks with rain puddle roughness (Changsha, Pingxingguan)
   const [mCol, xmCol] = makeCanvas(256, 256);
   const [mRgh, xmRgh] = makeCanvas(256, 256);
-  const [mBmp, xmBmp] = makeCanvas(256, 256);
+  const [mBmp, xmBmp] = makeHeightCanvas(256, 256);
   xmCol.fillStyle = '#3d3324';
   xmCol.fillRect(0, 0, 256, 256);
   xmRgh.fillStyle = '#8e8e8e';
@@ -383,7 +387,7 @@ export function createPBRTextures() {
   // 8. Military ammunition crate wood PBR (stenciled planks + iron corner straps)
   const [crWCol, xcwCol] = makeCanvas(256, 256);
   const [crWRgh, xcwRgh] = makeCanvas(256, 256);
-  const [crWBmp, xcwBmp] = makeCanvas(256, 256);
+  const [crWBmp, xcwBmp] = makeHeightCanvas(256, 256);
   xcwCol.fillStyle = '#56422c';
   xcwCol.fillRect(0, 0, 256, 256);
   xcwRgh.fillStyle = '#b8b8b8';
@@ -424,7 +428,7 @@ export function createPBRTextures() {
   // 9. Explosive munitions/fuel drum PBR (crimson steel, hazard band, ribs)
   const [brCol, xbrCol] = makeCanvas(256, 256);
   const [brRgh, xbrRgh] = makeCanvas(256, 256);
-  const [brBmp, xbrBmp] = makeCanvas(256, 256);
+  const [brBmp, xbrBmp] = makeHeightCanvas(256, 256);
   xbrCol.fillStyle = '#8b2419';
   xbrCol.fillRect(0, 0, 256, 256);
   xbrRgh.fillStyle = '#767676';
@@ -462,7 +466,7 @@ export function createPBRTextures() {
   // 10. Riveted olive-drab armor steel PBR (Type 94 Tankette, MG shield, bunkers)
   const [arCol, xarCol] = makeCanvas(256, 256);
   const [arRgh, xarRgh] = makeCanvas(256, 256);
-  const [arBmp, xarBmp] = makeCanvas(256, 256);
+  const [arBmp, xarBmp] = makeHeightCanvas(256, 256);
   xarCol.fillStyle = '#474d3e';
   xarCol.fillRect(0, 0, 256, 256);
   xarRgh.fillStyle = '#787878';
@@ -502,7 +506,7 @@ export function createPBRTextures() {
   });
 
   // 11. Fine cotton/wool cloth micro-normal map for 3D character uniforms
-  const [clBmp, xclBmp] = makeCanvas(128, 128);
+  const [clBmp, xclBmp] = makeHeightCanvas(128, 128);
   xclBmp.fillStyle = '#808080';
   xclBmp.fillRect(0, 0, 128, 128);
   for (let y = 0; y < 128; y += 2) {

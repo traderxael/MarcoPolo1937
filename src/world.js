@@ -1698,22 +1698,28 @@ export function updateWorld(dt, t) {
 
 export function applyWorldModels() {
   const ASSETS = S.ASSETS;
-  S.lionGroups.forEach(l => {
-    l.clear();
-    const low = makeStoneLion();
-    if (ASSETS.lion) {
-      const lod = new THREE.LOD();
-      lod.addLevel(fitModel(ASSETS.lion, 1.55, { bottom: true, rotY: Math.PI, noCastShadow: true }), 0);
-      lod.addLevel(low, 15);
-      l.add(lod);
-    } else {
-      l.add(low);
-    }
-  });
-  if (ASSETS.gate) {
+  if (!S.worldLionsInitialized || S.appliedWorldAssets.lion !== ASSETS.lion) {
+    S.lionGroups.forEach(l => {
+      l.clear();
+      const low = makeStoneLion();
+      if (ASSETS.lion) {
+        const lod = new THREE.LOD();
+        lod.addLevel(fitModel(ASSETS.lion, 1.55, { bottom: true, rotY: Math.PI, noCastShadow: true }), 0);
+        lod.addLevel(low, 15);
+        l.add(lod);
+      } else {
+        l.add(low);
+      }
+    });
+    S.appliedWorldAssets.lion = ASSETS.lion;
+    S.worldLionsInitialized = true;
+  }
+  if (ASSETS.gate && S.appliedWorldAssets.gate !== ASSETS.gate) {
     const t = fitModel(ASSETS.gate, 23, { bottom: true, rotY: -Math.PI / 2, noCastShadow: true });
     t.position.set(77, DECK_TOP, 0);
     const parent = S.theaterData.bridge ? S.theaterData.bridge.root : S.scene;
     parent.add(t);
+    S.worldGateModel = t;
+    S.appliedWorldAssets.gate = ASSETS.gate;
   }
 }

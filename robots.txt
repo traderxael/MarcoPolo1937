@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://traderxael.github.io/MarcoPolo1937/sitemap.xml

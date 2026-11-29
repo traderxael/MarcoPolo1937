@@ -47,6 +47,12 @@ export function initAudio() {
   startAmbience();
 }
 
+export function setAudioSuspended(suspended) {
+  if (!actx) return;
+  if (suspended && actx.state === 'running') actx.suspend().catch(() => {});
+  if (!suspended && actx.state === 'suspended') actx.resume().catch(() => {});
+}
+
 export function startAmbience() {
   if (!actx || ambientGain) return;
   const len = actx.sampleRate * 2;

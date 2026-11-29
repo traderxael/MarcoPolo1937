@@ -329,17 +329,26 @@ export function applyWeaponModels() {
     mp18: { height: 0.88, rotY: Math.PI / 2, dz: -0.22, dy: -0.02 }
   };
   S.vmAnimCtrls = S.vmAnimCtrls || {};
+  S.appliedWeaponAssets = S.appliedWeaponAssets || {};
   for (const k of Object.keys(cfgs)) {
     if (!S.ASSETS[k]) continue;
+    if (S.appliedWeaponAssets[k] === S.ASSETS[k]) continue;
     const cfg = cfgs[k], grp = S.vmRes.groups[k];
     [...grp.children].forEach(c => { if (!c.userData.isFlash) c.visible = false; });
     const fitted = fitModel(S.ASSETS[k], cfg.height, cfg);
+    fitted.userData.fittedAsset = S.ASSETS[k];
     grp.add(fitted);
+    S.appliedWeaponAssets[k] = S.ASSETS[k];
     if (hasRiggedAnimations(S.ASSETS[k], S.ASSET_ANIMS[k])) {
       S.vmAnimCtrls[k] = createAnimController(fitted, S.ASSET_ANIMS[k]);
     }
   }
-  setupPlayerAvatarMesh();
+  const unit = getChineseUnitForTheater(S.currentTheater, S.wave);
+  const avatarKey = `${unit.assetKey}:${S.currentTheater}:${S.wave}`;
+  if (S.appliedAvatarKey !== avatarKey) {
+    setupPlayerAvatarMesh();
+    S.appliedAvatarKey = avatarKey;
+  }
 }
 
 export function spawnArtilleryBlast(x, y, z, posForAudio = true) {

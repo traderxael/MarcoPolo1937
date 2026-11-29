@@ -1,9 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from '../loaders/GLTFLoader.js';
-import { MeshoptDecoder } from '../libs/meshopt_decoder.module.js';
 import {
   CAMPAIGN_MISSIONS, CHAPTER_TITLES, CINE_SCRIPTS, DECK_TOP, DIFFS, MID_WAVE_RADIOS,
-  MODEL_URLS, SQUAD_ORDERS, WAVE_BANNERS, WAVE_RADIOS, WAVES, WEAPONS
+  SQUAD_ORDERS, WAVE_BANNERS, WAVE_RADIOS, WAVES, WEAPONS
 } from './config.js';
 import { $, S, addScore, loadRecords, saveRecords, unlockMedal } from './state.js';
 import { clearPools, spawnFireParticle, updatePools } from './pools.js';
@@ -14,7 +12,7 @@ import {
   resetWorldProps, resolvePlayerCollision, setChapterAtmosphere, updateWorld
 } from './world.js';
 import {
-  initAudio, noiseBurst, playFootstep, playReloadStage, playWaveHorn, syncAmbientVolume,
+  initAudio, noiseBurst, playFootstep, playReloadStage, playWaveHorn, setAudioSuspended, syncAmbientVolume,
   toggleMute, tone, updateAudioListener, updateMusic
 } from './audio.js';
 import { applySquadModels, resetSquadPositions, setDefenderPos, setSquadAnchors, setSquadOrder, updateSquad } from './squad.js';
@@ -44,13 +42,33 @@ import {
   clearStorySetPieces, damageStoryTarget, getStoryInteractPrompt, renderObjectiveHud,
   showStorySubtitle, startStoryMission, tryStoryInteract, updateObjectiveMarker, updateStory
 } from './story.js';
+import { ensureChapterAssets, ensureCinematicScene, ensureCoreAssets, loadManifest, scheduleCorePreload } from './assets.js';
+import { closeModal, openModal } from './modal.js';
 
 // ---------- boot world & systems ----------
-initWorld();
-buildViewModels();
-buildPlayerAvatar();
-initTouchControls();
-initInventoryUI();
+let worldReady = false;
+
+function showWebGLFallback(error) {
+  console.error('WebGL no disponible:', error);
+  if ($('loading')) $('loading').classList.add('hidden');
+  if ($('bootStatus')) $('bootStatus').textContent = 'WebGL no está disponible. Consulta la crónica o reintenta.';
+  setStartControlsEnabled(false);
+  openModal($('webglFallback'), $('webglRetryBtn'));
+}
+
+try {
+  initWorld();
+  buildViewModels();
+  buildPlayerAvatar();
+  worldReady = true;
+} catch (error) {
+  showWebGLFallback(error);
+}
+
+if (worldReady) {
+  initTouchControls();
+  initInventoryUI();
+}
 
 // Register cross-module hooks (eliminates circular imports)
 Object.assign(S.hooks, {
@@ -105,6 +123,8 @@ Object.assign(S.hooks, {
   toggleCameraMode,
   tryUseSupply,
   shoot,
+  pauseGame,
+  applyLoadedAssets: applyLoadedModels,
   die
 });
 
@@ -157,6 +177,7 @@ function triggerJump() {
 }
 
 function applyPixelSize() {
+  if (!S.renderer) return;
   const baseCap = S.gfxLevel === 'low' ? 1.0 : (S.gfxLevel === 'high' ? 1.8 : 1.35);
   const pr = Math.max(0.65, Math.min(window.devicePixelRatio, baseCap) * S.drsScale);
   S.renderer.setPixelRatio(pr);
@@ -165,6 +186,7 @@ function applyPixelSize() {
 }
 
 function applyGraphics(level) {
+  if (!S.renderer) return;
   S.gfxLevel = level;
   S.drsScale = 1.0;
   const setShadowSize = (sz) => {
@@ -214,13 +236,10 @@ addEventListener('keydown', e => {
     return;
   }
   if (S.inventoryOpen) {
-    if (e.code === 'KeyI' || e.code === 'Tab') { e.preventDefault(); if (!e.repeat) closeInventory(true); }
+    if (e.code === 'KeyI') { e.preventDefault(); if (!e.repeat) closeInventory(true); }
     return;
   }
-  if ($('codex') && !$('codex').classList.contains('hidden')) {
-    if (e.code === 'Escape') { e.preventDefault(); $('codex').classList.add('hidden'); }
-    return;
-  }
+  if ($('codex')?.open) return;
   if (S.squadWheelOpen) {
     if (e.code === 'Digit1') { setSquadOrder('cover'); return; }
     if (e.code === 'Digit2') { setSquadOrder('advance'); return; }
@@ -228,7 +247,8 @@ addEventListener('keydown', e => {
     if (e.code === 'Digit4') { setSquadOrder('focus'); return; }
     if (e.code === 'KeyT' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) toggleSquadWheel(false); return; }
   }
-  if ((e.code === 'KeyI' || e.code === 'Tab') && S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief) {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.code === 'KeyI' && S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief) {
     e.preventDefault();
     if (!e.repeat) openInventory();
     return;
@@ -350,6 +370,7 @@ document.addEventListener('pointerlockerror', () => {
 });
 
 addEventListener('resize', () => {
+  if (!S.renderer || !S.camera) return;
   S.camera.aspect = window.innerWidth / window.innerHeight;
   S.camera.updateProjectionMatrix();
   applyPixelSize();
@@ -447,33 +468,29 @@ function startCinematic(type, onDone) {
   const scr = CINE_SCRIPTS[type];
   if (!scr) { if (onDone) onDone(); return; }
   clearCinematicScene();
-  S.cinematic = { type, t: 0, dur: scr.dur, shots: scr.shots, onDone, triggered: {}, lastShotIdx: -1 };
+  const cinematicToken = {};
+  S.cinematic = { type, t: 0, dur: scr.dur, shots: scr.shots, onDone, triggered: {}, lastShotIdx: -1, token: cinematicToken };
   S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false;
   S.vmRes.vm.visible = false;
   S.playerAvatar.visible = false;
-  const sceneUrl = S.manifestLock?.scenes?.[type];
-  if (sceneUrl) {
-    const cineLoader = new GLTFLoader();
-    cineLoader.setMeshoptDecoder(MeshoptDecoder);
-    cineLoader.loadAsync(sceneUrl).then(gltf => {
-      if (!S.cinematic || S.cinematic.type !== type) return;
-      S.cineScene = gltf.scene;
-      if (type === 'ch1') {
-        S.cineScene.position.set(66.5, DECK_TOP + 4.8, -1.0);
-        S.cineScene.rotation.y = Math.PI / 2;
+  ensureCinematicScene(type).then(gltf => {
+    if (!gltf || !S.cinematic || S.cinematic.token !== cinematicToken || S.cinematic.type !== type) return;
+    S.cineScene = gltf.scene;
+    if (type === 'ch1') {
+      S.cineScene.position.set(66.5, DECK_TOP + 4.8, -1.0);
+      S.cineScene.rotation.y = Math.PI / 2;
+    }
+    S.scene.add(S.cineScene);
+    if (gltf.animations && gltf.animations.length > 0) {
+      S.cineSceneMixer = new THREE.AnimationMixer(S.cineScene);
+      for (const clip of gltf.animations) {
+        const act = S.cineSceneMixer.clipAction(clip);
+        act.setLoop(THREE.LoopOnce, 1);
+        act.clampWhenFinished = true;
+        act.play();
       }
-      S.scene.add(S.cineScene);
-      if (gltf.animations && gltf.animations.length > 0) {
-        S.cineSceneMixer = new THREE.AnimationMixer(S.cineScene);
-        for (const clip of gltf.animations) {
-          const act = S.cineSceneMixer.clipAction(clip);
-          act.setLoop(THREE.LoopOnce, 1);
-          act.clampWhenFinished = true;
-          act.play();
-        }
-      }
-    }).catch(e => console.warn('Escena Blender no cargada:', sceneUrl, e));
-  }
+    }
+  });
   const vid = $('cineVideo');
   const videoUrl = S.manifestLock?.videos?.[type];
   if (vid) {
@@ -485,6 +502,7 @@ function startCinematic(type, onDone) {
     } else {
       vid.pause();
       vid.removeAttribute('src');
+      vid.load();
       vid.style.display = 'none';
     }
   }
@@ -505,6 +523,7 @@ function endCinematic() {
   if (vid) {
     vid.pause();
     vid.removeAttribute('src');
+    vid.load();
     vid.style.display = 'none';
   }
   if ($('cinema')) $('cinema').style.display = 'none';
@@ -596,23 +615,45 @@ function clearActiveEntities() {
   clearLootDrops();
 }
 
+let chapterTransition = null;
+
 function transitionToChapter(nextIdx) {
   const m = CAMPAIGN_MISSIONS[nextIdx];
-  if (!m) return;
-  clearActiveEntities();
-  activateTheater(m.theater);
-  setChapterAtmosphere(nextIdx);
-  S.alive = false; S.paused = false;
-  const startNext = () => {
-    S.alive = true; S.paused = false;
-    if ($('hud')) $('hud').style.display = 'block';
-    syncTouchControlsVisibility();
-    lockPointer();
-    updateLockHint();
-    startWave(nextIdx);
-    updateHUD();
-  };
-  startCinematic('ch' + nextIdx, () => showTacticalBriefing(nextIdx, startNext));
+  if (!m) return Promise.resolve();
+  if (chapterTransition) return chapterTransition;
+  S.paused = true;
+  if ($('loading')) $('loading').classList.remove('hidden');
+  setLoadProgress(0, 0, 'PREPARANDO CAPÍTULO');
+  chapterTransition = (async () => {
+    await loadManifest();
+    await ensureChapterAssets(nextIdx, {
+      onProgress: (loaded, total) => setLoadProgress(loaded, total, 'CARGANDO CAPÍTULO')
+    });
+    applyLoadedModels();
+    if ($('loading')) $('loading').classList.add('hidden');
+    clearActiveEntities();
+    activateTheater(m.theater);
+    setChapterAtmosphere(nextIdx);
+    S.alive = false; S.paused = false;
+    const startNext = () => {
+      S.alive = true; S.paused = false;
+      if ($('hud')) $('hud').style.display = 'block';
+      syncTouchControlsVisibility();
+      lockPointer();
+      updateLockHint();
+      startWave(nextIdx);
+      updateHUD();
+    };
+    startCinematic('ch' + nextIdx, () => showTacticalBriefing(nextIdx, startNext));
+  })().catch(error => {
+    console.error('No se pudo cargar el capítulo:', error);
+    S.paused = false;
+    showMsg('NO SE PUDO CARGAR EL CAPÍTULO · REINTENTA', 3);
+  }).finally(() => {
+    chapterTransition = null;
+    if ($('loading')) $('loading').classList.add('hidden');
+  });
+  return chapterTransition;
 }
 
 function startWave(n) {
@@ -707,9 +748,7 @@ export function beginGame(skipCine = false) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   S.cinematic = null; S.tacticalBrief = null; S.shopOpen = false; S.squadWheelOpen = false; S.inventoryOpen = false;
   if ($('cinema')) $('cinema').style.display = 'none';
-  if ($('tacticalMapOverlay')) $('tacticalMapOverlay').classList.add('hidden');
-  if ($('shopModal')) $('shopModal').classList.add('hidden');
-  if ($('squadWheel')) $('squadWheel').classList.remove('open');
+  ['tacticalMapOverlay', 'shopModal', 'squadWheel', 'pause', 'gameover', 'outro', 'codex', 'inventoryDialog'].forEach(id => closeModal($(id)));
 
   S.mgMounted = false; S.mgHeat = 0; S.mgOverheated = false; S.mgTimer = 0;
   S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false;
@@ -808,8 +847,7 @@ export function returnToMenu() {
   S.playerAvatar.visible = false;
   S.vmRes.vm.visible = false;
   ['hud', 'cinema'].forEach(id => { if ($(id)) $(id).style.display = 'none'; });
-  ['pause', 'gameover', 'outro', 'tacticalMapOverlay', 'shopModal', 'codex'].forEach(id => { if ($(id)) $(id).classList.add('hidden'); });
-  if ($('squadWheel')) $('squadWheel').classList.remove('open');
+  ['pause', 'gameover', 'outro', 'tacticalMapOverlay', 'shopModal', 'codex', 'squadWheel', 'inventoryDialog'].forEach(id => closeModal($(id)));
   if ($('mgHeatWrap')) $('mgHeatWrap').classList.add('hidden');
   if (document.pointerLockElement) document.exitPointerLock();
   activateTheater('bridge');
@@ -817,16 +855,20 @@ export function returnToMenu() {
   updateRecordBanner();
   renderAllMedals();
   if ($('intro')) $('intro').classList.remove('hidden');
+  requestAnimationFrame(() => {
+    const target = $('startBtn') && !$('startBtn').disabled ? $('startBtn') : $('intro');
+    target?.focus();
+  });
   syncTouchControlsVisibility();
   updateLockHint();
 }
 
 export function pauseGame() {
-  if (!S.alive || S.paused || S.cinematic || S.shopOpen || S.tacticalBrief || S.inventoryOpen) return;
+  if (!S.alive || S.paused || S.cinematic || S.shopOpen || S.tacticalBrief || S.inventoryOpen || S.squadWheelOpen) return;
   S.paused = true; S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.squadWheelOpen = false;
   stopNarration();
-  if ($('squadWheel')) $('squadWheel').classList.remove('open');
-  if ($('pause')) $('pause').classList.remove('hidden');
+  closeModal($('squadWheel'));
+  openModal($('pause'), $('resumeBtn'));
   if (document.pointerLockElement) document.exitPointerLock();
   syncTouchControlsVisibility();
   updateLockHint();
@@ -836,7 +878,7 @@ export function resumeGame() {
   if (!S.alive) return;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   S.paused = false;
-  if ($('pause')) $('pause').classList.add('hidden');
+  closeModal($('pause'));
   syncTouchControlsVisibility();
   lockPointer();
   updateLockHint();
@@ -849,7 +891,7 @@ export function die() {
   S.alive = false; S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.mgMounted = false; S.squadWheelOpen = false;
   S.vmRes.vm.visible = true; S.playerAvatar.visible = false; S.avatarFlash.visible = false;
   if ($('mgHeatWrap')) $('mgHeatWrap').classList.add('hidden');
-  if ($('squadWheel')) $('squadWheel').classList.remove('open');
+  closeModal($('squadWheel'));
   if ($('grenadeWarn')) $('grenadeWarn').classList.remove('show');
   clearKillfeed();
   clearDamageNumbers();
@@ -857,7 +899,7 @@ export function die() {
   renderStats('gameoverStats');
   recordProgress(false, 'gameoverRecord');
   if ($('hud')) $('hud').style.display = 'none';
-  if ($('gameover')) $('gameover').classList.remove('hidden');
+  openModal($('gameover'), $('retryBtn'));
   if (document.pointerLockElement) document.exitPointerLock();
   syncTouchControlsVisibility();
   updateLockHint();
@@ -867,7 +909,7 @@ function showOutroCard() {
   renderStats('outroStats');
   recordProgress(true, 'outroRecord');
   if ($('hud')) $('hud').style.display = 'none';
-  if ($('outro')) $('outro').classList.remove('hidden');
+  openModal($('outro'), $('againBtn'));
   if (document.pointerLockElement) document.exitPointerLock();
   syncTouchControlsVisibility();
   updateLockHint();
@@ -879,7 +921,7 @@ function victory() {
   S.alive = false; S.aiming = false; S.mouseDownLeft = false; S.gpFiring = false; S.touchFiring = false; S.mgMounted = false; S.squadWheelOpen = false;
   S.vmRes.vm.visible = true; S.playerAvatar.visible = false; S.avatarFlash.visible = false;
   if ($('mgHeatWrap')) $('mgHeatWrap').classList.add('hidden');
-  if ($('squadWheel')) $('squadWheel').classList.remove('open');
+  closeModal($('squadWheel'));
   clearKillfeed();
   clearDamageNumbers();
   S.rainActive = false; if (S.rainPoints) S.rainPoints.visible = false;
@@ -895,10 +937,17 @@ const _tmpRight = new THREE.Vector3();
 const _tmpMove = new THREE.Vector3();
 let drsTimer = 0, drsFrames = 0;
 
+function shouldAnimateScene() {
+  if (document.hidden) return false;
+  if (S.cinematic || S.tacticalBrief || S.shopOpen) return true;
+  return S.alive && !S.paused && !S.inventoryOpen && !S.squadWheelOpen;
+}
+
 function animate() {
   requestAnimationFrame(animate);
-  S.frameCount++;
   const rawDt = clock.getDelta();
+  if (!shouldAnimateScene()) return;
+  S.frameCount++;
   const dt = Math.min(rawDt, 0.05);
   const t = clock.elapsedTime;
 
@@ -1413,9 +1462,25 @@ function animate() {
     S.postFX.render(t);
   } else S.renderer.render(S.scene, S.camera);
 }
-animate();
+if (worldReady) animate();
+
+document.addEventListener('visibilitychange', () => {
+  S.visibilityEvents = (S.visibilityEvents || 0) + 1;
+  if (document.hidden) {
+    if (S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief && !S.inventoryOpen && !S.squadWheelOpen) pauseGame();
+    stopNarration();
+    setAudioSuspended(true);
+  } else {
+    clock.getDelta();
+    setAudioSuspended(false);
+  }
+});
 
 // ---------- automation / capture / debug API ----------
+const debugEnabled = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') &&
+  (new URLSearchParams(location.search).get('e2e') === '1' || new URLSearchParams(location.search).get('debug') === '1');
+
+if (debugEnabled) {
 window.__capture = () => {
   if (S.postFX) S.postFX.render(clock.elapsedTime);
   else S.renderer.render(S.scene, S.camera);
@@ -1466,6 +1531,9 @@ window.__demo = {
   reload: () => startReload(),
   skipCinematic: () => { if (S.cinematic) endCinematic(); if (S.tacticalBrief) closeTacticalBriefing(); },
   beginDirect: () => beginGame(true),
+  reapplyAssets: () => applyLoadedModels(),
+  resourceStats: () => ({ sceneCount: S.scene.children.length, defenders: S.defenders.length, weaponChildren: Object.fromEntries(Object.entries(S.vmRes.groups).map(([key, group]) => [key, group.children.length])) }),
+  transitionChapter: (ch = 0) => transitionToChapter(ch),
   openShop: () => openShop(() => startWave(S.wave + 1)),
   closeShop: () => closeShop(),
   openInventory: () => openInventory(),
@@ -1532,57 +1600,74 @@ window.__demo = {
     };
   },
   sceneCount: () => S.scene.children.length,
+  frameCount: () => S.frameCount,
+  state: () => ({ alive: S.alive, paused: S.paused, cinematic: Boolean(S.cinematic), shopOpen: S.shopOpen, tacticalBrief: Boolean(S.tacticalBrief), inventoryOpen: S.inventoryOpen, squadWheelOpen: S.squadWheelOpen, hidden: document.hidden, visibilityEvents: S.visibilityEvents || 0 }),
   view: (y, p) => { S.yaw = S.targetYaw = y; if (p !== undefined) S.pitch = S.targetPitch = p; S.recoilPitch = 0; S.camera.rotation.y = S.yaw; S.camera.rotation.x = S.pitch; }
 };
+}
 
 // ---------- boot & UI listeners ----------
+function setLoadProgress(loaded, total, label = 'CARGANDO MODELOS 3D') {
+  const percent = total > 0 ? Math.round(loaded * 100 / total) : 100;
+  if ($('loadText')) $('loadText').textContent = `${label} (${loaded}/${total})…`;
+  if ($('loadBar')) $('loadBar').style.width = percent + '%';
+  if ($('loadBarWrap')) $('loadBarWrap').setAttribute('aria-valuenow', String(percent));
+}
+
+function applyLoadedModels() {
+  applyWorldModels();
+  applyWeaponModels();
+  applySquadModels();
+  applyGraphics(S.gfxLevel);
+}
+
+function setStartControlsEnabled(enabled) {
+  document.querySelectorAll('[data-requires-assets]').forEach(button => { button.disabled = !enabled; });
+}
+
+let startingGame = false;
+
+async function startWithAssets(skipCine = false) {
+  if (startingGame) return;
+  startingGame = true;
+  setStartControlsEnabled(false);
+  if ($('loading')) $('loading').classList.remove('hidden');
+  setLoadProgress(0, 0, 'PREPARANDO CAMPAÑA');
+  try {
+    await loadManifest();
+    const chapter = S.gameMode === 'campaign' ? S.startChapter : 0;
+    await ensureChapterAssets(chapter, {
+      onProgress: (loaded, total) => setLoadProgress(loaded, total, 'CARGANDO MODELOS 3D')
+    });
+    applyLoadedModels();
+    renderAllMedals();
+    updateRecordBanner();
+    if ($('loading')) $('loading').classList.add('hidden');
+    beginGame(skipCine);
+  } catch (error) {
+    console.error('No se pudo preparar la partida:', error);
+    if ($('loading')) $('loading').classList.add('hidden');
+    if ($('intro')) $('intro').classList.remove('hidden');
+    if ($('loadText')) $('loadText').textContent = 'NO SE PUDO PREPARAR LA PARTIDA · REINTENTA';
+    if ($('bootStatus')) $('bootStatus').textContent = 'No se pudo preparar la partida. Vuelve a intentarlo.';
+  } finally {
+    startingGame = false;
+    setStartControlsEnabled(true);
+  }
+}
+
 function boot() {
   loadRecords();
   applyGraphics(S.gfxLevel);
-  const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);
-
-  fetch('./assets/gflow/manifest.lock.json')
-    .then(r => (r.ok ? r.json() : null))
-    .catch(() => null)
-    .then(manifest => {
-      S.manifestLock = manifest || {};
-      const urls = { ...MODEL_URLS };
-      if (manifest && manifest.models) {
-        for (const [k, v] of Object.entries(manifest.models)) {
-          if (v) urls[k] = v;
-        }
-      }
-      const modelKeys = Object.keys(urls);
-      const total = modelKeys.length;
-      let loaded = 0;
-      if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (0/${total})…`;
-      return Promise.all(modelKeys.map(n =>
-        loader.loadAsync(urls[n])
-          .then(g => {
-            S.ASSETS[n] = g.scene;
-            S.ASSET_ANIMS[n] = g.animations || [];
-          })
-          .catch(e => console.warn('Modelo no cargado:', n, e))
-          .finally(() => {
-            loaded++;
-            if ($('loadText')) $('loadText').textContent = `CARGANDO MODELOS 3D (${loaded}/${total})…`;
-            if ($('loadBar')) $('loadBar').style.width = Math.round(loaded * 100 / total) + '%';
-          })
-      ));
-    })
-    .then(() => {
-      applyWorldModels();
-      applyWeaponModels();
-      applySquadModels();
-      applyGraphics(S.gfxLevel);
-      renderAllMedals();
-      updateRecordBanner();
-      if ($('loading')) $('loading').classList.add('hidden');
-      if ($('intro')) $('intro').classList.remove('hidden');
-    });
+  renderAllMedals();
+  updateRecordBanner();
+  if ($('loading')) $('loading').classList.add('hidden');
+  if ($('intro')) $('intro').classList.remove('hidden');
+  setStartControlsEnabled(true);
+  if ($('bootStatus')) $('bootStatus').textContent = 'Listo para desplegar. Los modelos se cargarán al comenzar.';
+  loadManifest().then(() => scheduleCorePreload());
 }
-boot();
+if (worldReady) boot();
 
 function bindPillGroup(containerId, attr, onSelect) {
   const wrap = $(containerId);
@@ -1590,8 +1675,12 @@ function bindPillGroup(containerId, attr, onSelect) {
   wrap.addEventListener('click', ev => {
     const btn = ev.target.closest('button');
     if (!btn || !wrap.contains(btn)) return;
-    wrap.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    wrap.querySelectorAll('button').forEach(b => {
+      b.classList.remove('active');
+      b.setAttribute('aria-pressed', 'false');
+    });
     btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
     onSelect(btn.dataset[attr], btn);
   });
 }
@@ -1612,28 +1701,44 @@ if ($('squadButtons')) {
   });
 }
 
-$('startBtn')?.addEventListener('click', () => { initAudio(); beginGame(false); });
+$('startBtn')?.addEventListener('click', () => { initAudio(); startWithAssets(false); });
 $('continueCampaignBtn')?.addEventListener('click', () => {
   initAudio();
   S.gameMode = 'campaign';
   S.startChapter = Math.max(0, Math.min(9, S.records.lastChapter || 0));
   if ($('modePills')) {
-    $('modePills').querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.mode === 'campaign'));
+    $('modePills').querySelectorAll('button').forEach(b => {
+      const active = b.dataset.mode === 'campaign';
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
   }
   if ($('chapterPickRow')) $('chapterPickRow').classList.remove('hidden');
   if ($('chapterPills')) {
-    $('chapterPills').querySelectorAll('button').forEach(b => b.classList.toggle('active', parseInt(b.dataset.ch, 10) === S.startChapter));
+    $('chapterPills').querySelectorAll('button').forEach(b => {
+      const active = parseInt(b.dataset.ch, 10) === S.startChapter;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
   }
-  beginGame(false);
+  startWithAssets(false);
 });
-$('skipIntroStartBtn')?.addEventListener('click', () => { initAudio(); beginGame(true); });
+$('skipIntroStartBtn')?.addEventListener('click', () => { initAudio(); startWithAssets(true); });
 $('cineSkip')?.addEventListener('click', () => { initAudio(); endCinematic(); });
 $('tacSkipBtn')?.addEventListener('click', () => { initAudio(); closeTacticalBriefing(); });
 $('shopContinueBtn')?.addEventListener('click', () => { initAudio(); closeShop(); });
-$('openCodexIntroBtn')?.addEventListener('click', () => $('codex')?.classList.remove('hidden'));
-$('openCodexOutroBtn')?.addEventListener('click', () => $('codex')?.classList.remove('hidden'));
-$('closeCodexBtn')?.addEventListener('click', () => $('codex')?.classList.add('hidden'));
+$('openCodexIntroBtn')?.addEventListener('click', () => openModal($('codex'), $('codexTitle')));
+$('openCodexOutroBtn')?.addEventListener('click', () => openModal($('codex'), $('codexTitle')));
+$('closeCodexBtn')?.addEventListener('click', () => closeModal($('codex')));
+$('webglRetryBtn')?.addEventListener('click', () => location.reload());
+$('webglInfoBtn')?.addEventListener('click', () => {
+  closeModal($('webglFallback'));
+  openModal($('codex'), $('codexTitle'));
+});
+$('webglFallback')?.addEventListener('cancel', event => event.preventDefault());
 $('resumeBtn')?.addEventListener('click', resumeGame);
+$('pause')?.addEventListener('close', () => { if (S.paused && !$('pause')?.open) resumeGame(); });
+['gameover', 'outro'].forEach(id => $(id)?.addEventListener('cancel', event => event.preventDefault()));
 $('retryBtn')?.addEventListener('click', () => { initAudio(); retryCurrentWave(); });
 $('againBtn')?.addEventListener('click', () => { initAudio(); S.startChapter = 0; beginGame(false); });
 $('pauseRestartBtn')?.addEventListener('click', () => { initAudio(); retryCurrentWave(); });

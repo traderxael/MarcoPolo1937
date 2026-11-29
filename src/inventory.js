@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { DECK_TOP, INVENTORY_ITEMS, INVENTORY_MAX_SLOTS, WEAPONS } from './config.js';
 import { $, S, addScore } from './state.js';
 import { playBandageSound, playDryFire, playRadioChirp, playSupply, tone } from './audio.js';
+import { setMixedLanguageText } from './lang.js';
 
 const ITEM_MAP = Object.fromEntries(INVENTORY_ITEMS.map(it => [it.id, it]));
 const LOOT_RING_GEO = new THREE.RingGeometry(0.30, 0.44, 16);
@@ -600,10 +601,10 @@ export function renderInventory() {
     const catLabel = sel.cat === 'weapon' ? 'ARMAMENTO' : (sel.cat === 'tactical' ? 'EQUIPO TÁCTICO' : 'SUMINISTRO DE MOCHILA');
     const kicker = document.createElement('div');
     kicker.className = 'invDetCat';
-    kicker.textContent = `${catLabel} · ${sel.zh}`;
+    setMixedLanguageText(kicker, `${catLabel} · ${sel.zh}`);
 
     const h2 = document.createElement('h2');
-    h2.textContent = sel.name;
+    setMixedLanguageText(h2, sel.name);
 
     const meta = document.createElement('div');
     meta.className = 'invDetMeta';
@@ -611,11 +612,11 @@ export function renderInventory() {
 
     const desc = document.createElement('p');
     desc.className = 'invDetDesc';
-    desc.textContent = sel.desc;
+    setMixedLanguageText(desc, sel.desc);
 
     const lore = document.createElement('p');
     lore.className = 'invDetLore';
-    lore.textContent = sel.lore;
+    setMixedLanguageText(lore, sel.lore);
 
     const actions = document.createElement('div');
     actions.className = 'invDetActions';
