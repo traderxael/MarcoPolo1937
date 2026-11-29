@@ -90,7 +90,12 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   eflash.visible = false;
   g.add(eflash);
 
-  const enemyRigged = Boolean(S.ASSETS.enemy && hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy));
+  const enemyAssetKey = (role === 'officer' && S.ASSETS.enemy_officer)
+    ? 'enemy_officer'
+    : ((role === 'sniper' && S.ASSETS.enemy_sniper) ? 'enemy_sniper' : 'enemy');
+  const enemySrc = S.ASSETS[enemyAssetKey] || S.ASSETS.enemy;
+  const enemyAnims = S.ASSET_ANIMS[enemyAssetKey] || S.ASSET_ANIMS.enemy;
+  const enemyRigged = Boolean(enemySrc && hasRiggedAnimations(enemySrc, enemyAnims));
 
   // Articulación superior para modelos sin esqueleto; en riggeados las armas se acoplan a los huesos
   const upperRig = new THREE.Group();
@@ -261,23 +266,58 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   }
 
   let model = null, living = null, animCtrl = null;
-  if (S.ASSETS.enemy) {
-    model = fitModel(S.ASSETS.enemy, 1.78, { bottom: true, rotY: enemyRigged ? 0 : -0.45, tint: spec.tint, noCastShadow: true, clothMicroNormal: true });
+  if (enemySrc) {
+    // Preserve authentic Showa 5 khaki-mustard / officer / sniper textures without heavy color washing
+    const riggedTint = role === 'charger' ? 0xf6eee4 : (role === 'grenadier' ? 0xebe8dc : 0xffffff);
+    model = fitModel(enemySrc, 1.78, {
+      bottom: true,
+      rotY: enemyRigged ? 0 : -0.45,
+      tint: enemyRigged ? riggedTint : spec.tint,
+      noCastShadow: true,
+      clothMicroNormal: true
+    });
     g.add(model);
     if (enemyRigged) {
-      animCtrl = createAnimController(model, S.ASSET_ANIMS.enemy);
+      animCtrl = createAnimController(model, enemyAnims);
       if (gunPivot) {
         gunPivot.userData.boneAttached = Boolean(attachToBone(model, 'RightHand', gunPivot, [0, -0.04, 0.14], [0.06, 0, 0]));
         if (!gunPivot.userData.boneAttached) { gunPivot.position.set(0.24, 1.02, 0.26); g.add(gunPivot); }
       }
+      if (role === 'rifleman') {
+        const canteen = new THREE.Mesh(CANTEEN_GEO, CANVAS_IJA_MAT);
+        canteen.scale.setScalar(0.85);
+        attachToBone(model, 'Hips', canteen, [0.16, -0.02, -0.11], [0, 0, 0.12]);
+      }
+      if (role === 'grenadier') {
+        const grenGrp = new THREE.Group();
+        for (const [gx, gy] of [[-0.10, -0.06], [0.0, -0.07], [0.10, -0.06]]) {
+          const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.10, 6), mat(0x2f352e, 0.6, 0.4));
+          gr.position.set(gx, gy, 0);
+          gr.rotation.z = 0.22;
+          grenGrp.add(gr);
+        }
+        attachToBone(model, 'Spine2', grenGrp, [0, -0.14, 0.16], [0, 0, 0]);
+      }
       if (katana) {
         katana.userData.boneAttached = Boolean(attachToBone(model, 'RightHand', katana, [0.02, 0.02, 0.06], [0.55, 0, -0.15]));
         if (!katana.userData.boneAttached) { katana.position.set(0.32, 1.04, 0.30); g.add(katana); }
-        const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.28), mat(0x9a261e, 0.78));
-        if (!attachToBone(model, 'Spine2', badge, [0, 0.06, 0.02], [0, 0, 0.52])) g.remove(badge);
+        const scabbard = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.78, 6), STEEL_IJA_MAT);
+        attachToBone(model, 'Hips', scabbard, [-0.17, -0.22, -0.06], [0.65, 0, 0.18]);
+        const badge = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.40, 0.02), mat(0x9a261e, 0.78));
+        if (!attachToBone(model, 'Spine2', badge, [0.02, 0.02, 0.15], [0, 0, 0.58])) g.remove(badge);
       }
-      if (role === 'mortar' && antennaMesh) {
-        if (!attachToBone(model, 'Spine2', antennaMesh, [0.12, 0.34, -0.18], [0, 0, 0])) g.remove(antennaMesh);
+      if (role === 'mortar') {
+        const mortarPack = new THREE.Group();
+        const mTube = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 0.56, 8), mat(0x2f3430, 0.72, 0.48));
+        mTube.position.set(-0.08, 0.06, 0);
+        mTube.rotation.z = 0.24;
+        const mBase = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.14), STEEL_IJA_MAT);
+        mBase.position.set(-0.15, -0.22, 0);
+        mortarPack.add(mTube, mBase);
+        attachToBone(model, 'Spine2', mortarPack, [0, 0.04, -0.18], [0, 0, 0]);
+        if (antennaMesh) {
+          if (!attachToBone(model, 'Spine2', antennaMesh, [0.12, 0.34, -0.18], [0, 0, 0])) g.remove(antennaMesh);
+        }
       }
     } else {
       living = makeLiving(model, { rimColor: 0xffb388, rimInt: 0.42 });

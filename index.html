@@ -13,6 +13,7 @@
   <main id="gameStage">
 
   <div id="loading">
+    <div class="hankoSeal loadingSeal" aria-hidden="true">卢沟桥</div>
     <div id="loadText">CARGANDO EL CAMPO DE BATALLA…</div>
     <div id="loadBarWrap">
       <div id="loadBar"></div>
@@ -24,8 +25,8 @@
 
   <div id="hud">
     <div id="topleft" class="panel">
-      <div class="zh">卢沟桥 · 七七事变 · 1937–1945</div>
-      <div class="sub">GUERRA DE RESISTENCIA · HISTORIA COMPLETA</div>
+      <div class="tlHead"><span class="hankoMini" aria-hidden="true">七七</span><div class="zh">卢沟桥 · 1937–1945</div></div>
+      <div class="sub">GUERRA DE RESISTENCIA · ARCHIVO DE CAMPAÑA</div>
       <div class="obj"><span id="modeLabel">Capítulo</span> <span id="wave">1</span><span id="waveTotal"> / 10</span>
         <div id="chapterTitle">7 JUL 1937 · Lugouqiao: El pretexto del soldado perdido</div>
         <div id="objList" class="objList"></div><progress id="objProgress" class="objProgress" max="100" value="0"
@@ -39,6 +40,12 @@
     </div>
     <div id="objMarker" aria-hidden="true"><span id="objMarkerLabel">◆ OBJETIVO</span></div>
     <div id="storySub" aria-live="polite"><b id="storySpeaker"></b><span id="storyText"></span></div>
+    <div id="compassWrap" aria-hidden="true">
+      <div id="compassTrack"></div>
+      <div id="compassObjPip">◆</div>
+      <div id="compassNeedle"></div>
+      <div id="compassDeg">270° O</div>
+    </div>
     <div id="bossBarWrap" class="hidden">
       <div id="bossName">九四式轻装甲车 · TANQUETA TIPO 94 TE-KE</div>
       <div class="bar" style="width:100%;max-width:300px;margin:0 auto">
@@ -91,10 +98,10 @@
     </div>
     <div id="bottomright" class="panel">
       <div id="weaponSlots" aria-label="Armas equipadas">
-        <span class="wSlot active" data-w="rifle"><b>1</b> Fusil</span>
-        <span class="wSlot" data-w="pistol"><b>2</b> C96</span>
-        <span class="wSlot" data-w="sword"><b>3</b> Dadao</span>
-        <span class="wSlot locked" data-w="mp18"><b>4</b> MP-18</span>
+        <span class="wSlot active" data-w="rifle"><b>1</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 6h6l2-2h11v1h7v1.5h-7v1H9L7 9H1z" fill="currentColor"/></svg>Fusil</span>
+        <span class="wSlot" data-w="pistol"><b>2</b><svg class="wSvg" viewBox="0 0 20 12" aria-hidden="true"><path d="M2 3h16v2.5H9L7 11H4l1.5-5.5H2z" fill="currentColor"/></svg>C96</span>
+        <span class="wSlot" data-w="sword"><b>3</b><svg class="wSvg" viewBox="0 0 26 10" aria-hidden="true"><path d="M2 6h5v2h1.5V2H7v2.5H2zm7-2.5h12l4-1.5-2 5H9z" fill="currentColor"/></svg>Dadao</span>
+        <span class="wSlot locked" data-w="mp18"><b>4</b><svg class="wSvg" viewBox="0 0 28 10" aria-hidden="true"><path d="M1 5.5h6l2-2h16v2H15v3h-2.5v-3H9L7 8.5H1z" fill="currentColor"/></svg>MP-18</span>
       </div>
       <div id="wname">中正式步枪 · Fusil Automático</div>
       <div class="ammoRow"><button type="button" id="invHudBtn" class="invHudBtn"
@@ -252,65 +259,70 @@
   </div>
 
   <div id="intro" class="overlay hidden">
-    <div class="card wide">
-      <div class="kicker">EJÉRCITO NACIONAL REVOLUCIONARIO · 29.º EJÉRCITO</div>
-      <h1>卢沟桥 1937</h1>
-      <div class="date">LA DEFENSA DEL PUENTE · INCIDENTE DEL 7 DE JULIO</div>
-      <p class="zhline">1937年7月7日 — 卢沟桥事变 — 抗日战争全面爆发</p>
-      <p>La noche del 7 de julio de 1937, tropas japonesas realizaron maniobras junto al puente de Lugouqiao —Puente de
-        Marco Polo— y exigieron registrar la ciudad amurallada de Wanping. Eres un soldado del <b>219.º Regimiento, 37.ª
-          División, 29.º Ejército</b>, al mando del coronel <b>Ji Xingwen (吉星文)</b>.</p>
-      <div class="menuGrid">
-        <div class="menuRow">
-          <span>MODO DE JUEGO:</span>
-          <div class="pillGroup" id="modePills">
-            <button class="pillBtn active" data-mode="campaign">Modo Historia (1937–1945 · 10 Batallas)</button>
-            <button class="pillBtn" data-mode="survival">Supervivencia Infinita (无尽抗战)</button>
+    <div class="card wide introDossier">
+      <div class="introLayout">
+        <section class="introLead" aria-label="Expediente histórico">
+          <div class="introBrandRow">
+            <div class="hankoSeal" aria-hidden="true">卢沟桥</div>
+            <div>
+              <div class="kicker">EJÉRCITO NACIONAL REVOLUCIONARIO · 29.º EJÉRCITO</div>
+              <h1>卢沟桥 1937</h1>
+              <div class="date">LA DEFENSA DEL PUENTE · 7 DE JULIO DE 1937</div>
+            </div>
           </div>
-        </div>
-        <div class="menuRow" id="chapterPickRow">
-          <span>BATALLA INICIAL:</span>
-          <div class="pillGroup" id="chapterPills">
-            <button class="pillBtn active" data-ch="0">1 · 7 Jul Lugouqiao</button>
-            <button class="pillBtn" data-ch="1">2 · 8 Jul Wanping</button>
-            <button class="pillBtn" data-ch="2">3 · 9 Jul Puente Ferrov.</button>
-            <button class="pillBtn" data-ch="3">4 · 28 Jul Nanyuan</button>
-            <button class="pillBtn" data-ch="4">5 · Sep 37 Pingxingguan</button>
-            <button class="pillBtn" data-ch="5">6 · Oct 37 Shanghái Sihang</button>
-            <button class="pillBtn" data-ch="6">7 · Abr 38 Tai'erzhuang</button>
-            <button class="pillBtn" data-ch="7">8 · Ago 40 Cien Reg.</button>
-            <button class="pillBtn" data-ch="8">9 · 1941 Changsha</button>
-            <button class="pillBtn" data-ch="9">10 · 1945 Victoria Final</button>
+          <p class="zhline">1937年7月7日 — 卢沟桥事变 — 抗日战争全面爆发</p>
+          <p>La noche del 7 de julio de 1937, fuerzas del Ejército Imperial Japonés exigieron registrar la ciudad amurallada de Wanping junto al puente de Lugouqiao. Combates como soldado del <b>219.º Regimiento, 37.ª División</b>, bajo el mando del coronel <b>Ji Xingwen (吉星文)</b>.</p>
+          <div class="facts">
+            10 batallas históricas · 7 teatros 3D · armamento real de 1937 (fusil Chiang Kai-shek, Mauser C96, sable Dadao con parry, subfusil MP-18, ametralladora Tipo 24) y uniformes del Ejército Imperial Japonés.
           </div>
-        </div>
-        <div class="menuRow">
-          <span>DIFICULTAD:</span>
-          <div class="pillGroup" id="diffPills">
-            <button class="pillBtn" data-diff="easy">Recluta</button>
-            <button class="pillBtn active" data-diff="normal">Soldado</button>
-            <button class="pillBtn" data-diff="hard">Veterano 1937</button>
+          <div id="introMedals" class="medalsRow"></div>
+          <div class="introActions">
+            <button type="button" class="btn primaryCta" id="startBtn">COMIENZA LA DEFENSA</button>
+            <button type="button" class="btn secondary hidden" id="continueCampaignBtn">CONTINUAR CAMPAÑA</button>
+            <button type="button" class="btn secondary" id="skipIntroStartBtn">COMBATE DIRECTO</button>
+            <button type="button" class="btn secondary" id="openCodexIntroBtn">CRÓNICA 1937–1945</button>
           </div>
-        </div>
-        <div id="recordBanner">RÉCORDS LOCALES — Campaña: 0 pts · Supervivencia: 0 pts (Oleada 0)</div>
-        <div id="introMedals" class="medalsRow"></div>
-      </div>
-      <div class="facts">
-        Fidelidad histórica (10 batallas · 7 escenarios 3D): fusil Chiang Kai-shek, Mauser C96, subfusil MP-18, espada
-        dadao (parry clic der.), granadas Tipo 24, Molotov, ametralladora Tipo 24, desde Lugouqiao y Pingxingguan hasta
-        Sihang, Tai'erzhuang, los Cien Regimientos, Changsha y la victoria de 1945.
-      </div>
-      <div>
-        <button class="btn" id="startBtn">COMIENZA LA DEFENSA</button>
-        <button class="btn secondary hidden" id="continueCampaignBtn">CONTINUAR CAMPAÑA</button>
-        <button class="btn secondary" id="skipIntroStartBtn">IR DIRECTO AL COMBATE</button>
-        <button class="btn secondary" id="openCodexIntroBtn">CRÓNICA HISTÓRICA (1937–1945)</button>
-      </div>
-      <div class="keys">
-        <b>WASD</b> mover · <b>Espacio</b> saltar · <b>V</b> cámara 1.ª / 3.ª persona (hombro) · <b>Ratón</b> mirar ·
-        <b>Mantén clic izq.</b> disparar · <b>Clic der./Q</b> apuntar o parry dadao<br>
-        <b>1–4</b> armas (Fusil/Mauser/Dadao/MP-18) · <b>I / Tab</b> inventario · <b>T</b> órdenes escuadrón · <b>G</b>
-        granada · <b>X</b> molotov · <b>H</b> vendaje · <b>B</b> mortero aliado · <b>F</b> ametralladora · <b>C</b>
-        agacharse · <b>R</b> recargar · <b>E</b> suministros/botín · <b>M</b> audio · <b>ESC</b> pausa
+        </section>
+        <section class="introBoard" aria-label="Tablero de despliegue">
+          <div class="boardTitle">ORDEN DE DESPLIEGUE · 作战部署</div>
+          <div class="menuGrid">
+            <div class="menuRow">
+              <span>MODO</span>
+              <div class="pillGroup" id="modePills">
+                <button type="button" class="pillBtn active" data-mode="campaign">Historia (10 Batallas)</button>
+                <button type="button" class="pillBtn" data-mode="survival">Supervivencia (无尽抗战)</button>
+              </div>
+            </div>
+            <div class="menuRow menuRowCol" id="chapterPickRow">
+              <span>TEATRO / BATALLA INICIAL</span>
+              <div class="pillGroup chapterGrid" id="chapterPills">
+                <button type="button" class="pillBtn active" data-ch="0">1 · 7 Jul Lugouqiao</button>
+                <button type="button" class="pillBtn" data-ch="1">2 · 8 Jul Wanping</button>
+                <button type="button" class="pillBtn" data-ch="2">3 · 9 Jul Puente Ferrov.</button>
+                <button type="button" class="pillBtn" data-ch="3">4 · 28 Jul Nanyuan</button>
+                <button type="button" class="pillBtn" data-ch="4">5 · Sep 37 Pingxingguan</button>
+                <button type="button" class="pillBtn" data-ch="5">6 · Oct 37 Shanghái Sihang</button>
+                <button type="button" class="pillBtn" data-ch="6">7 · Abr 38 Tai'erzhuang</button>
+                <button type="button" class="pillBtn" data-ch="7">8 · Ago 40 Cien Reg.</button>
+                <button type="button" class="pillBtn" data-ch="8">9 · 1941 Changsha</button>
+                <button type="button" class="pillBtn" data-ch="9">10 · 1945 Victoria Final</button>
+              </div>
+            </div>
+            <div class="menuRow">
+              <span>DIFICULTAD</span>
+              <div class="pillGroup" id="diffPills">
+                <button type="button" class="pillBtn" data-diff="easy">Recluta</button>
+                <button type="button" class="pillBtn active" data-diff="normal">Soldado</button>
+                <button type="button" class="pillBtn" data-diff="hard">Veterano 1937</button>
+              </div>
+            </div>
+            <div id="recordBanner">RÉCORDS LOCALES — Campaña: 0 pts · Supervivencia: 0 pts (Oleada 0)</div>
+          </div>
+          <div class="keys">
+            <b>WASD</b> mover · <b>Espacio</b> saltar · <b>C</b> agachar · <b>V</b> cámara 1.ª/3.ª · <b>Clic izq.</b> fuego · <b>Der./Q</b> apuntar o parry<br>
+            <b>1–4</b> armas · <b>I/Tab</b> mochila · <b>T</b> escuadrón · <b>G</b> granada · <b>X</b> molotov · <b>H</b> vendaje · <b>B</b> mortero · <b>F</b> MG · <b>R</b> recargar · <b>E</b> usar · <b>ESC</b> pausa
+          </div>
+        </section>
       </div>
     </div>
   </div>

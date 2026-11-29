@@ -31,7 +31,7 @@ import {
   drawRadar, flashDamage, flashHitmarker, getCrosshairState, initTouchControls, isTouchActive,
   openShop, registerPlayerKill, renderAllMedals, renderStats, renderTacticalMap,
   showDirDamage, showMedalToast, showMsg, showRadio, showTacticalBriefing, showWaveBanner,
-  spawnDamageNumber, syncTouchControlsVisibility, toggleSquadWheel, updateCrosshair,
+  spawnDamageNumber, syncTouchControlsVisibility, toggleSquadWheel, updateCompass, updateCrosshair,
   updateDamageNumbers, updateHUD, updateKillfeedAndStreak, updateLockHint, updateRecordBanner
 } from './hud.js';
 import {
@@ -1240,6 +1240,7 @@ function animate() {
       }
       if (S.vmAnimCtrls?.[S.current]) S.vmAnimCtrls[S.current].update(dt);
       updateCrosshair(dt, isMoving);
+      updateCompass();
       updatePools(dt);
       updatePhysics(dt);
       updateWeapons(dt);
@@ -1487,7 +1488,29 @@ window.__demo = {
   setOrder: (ord) => setSquadOrder(ord),
   touch: (mode) => { S.touchMode = mode; syncTouchControlsVisibility(); },
   assets: () => Object.keys(S.ASSETS),
-  animStats: () => ({ enemy: (S.ASSET_ANIMS.enemy || []).map(c => c.name), chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name) }),
+  animStats: () => ({
+    enemy: (S.ASSET_ANIMS.enemy || []).map(c => c.name),
+    enemy_officer: (S.ASSET_ANIMS.enemy_officer || []).map(c => c.name),
+    enemy_sniper: (S.ASSET_ANIMS.enemy_sniper || []).map(c => c.name),
+    chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name)
+  }),
+  spawnShowcase: () => {
+    window.__demo.clearEnemies();
+    const specs = [
+      { role: 'rifleman', x: 18.8, z: -1.8 },
+      { role: 'officer', x: 18.2, z: 0.0 },
+      { role: 'sniper', x: 18.8, z: 1.8 }
+    ];
+    for (const sp of specs) {
+      const e = makeEnemy(sp.role, 'main');
+      e.position.set(sp.x, DECK_TOP, sp.z);
+      e.rotation.y = Math.PI / 2;
+      e.userData.stopDist = 999;
+      S.scene.add(e); S.enemies.push(e); S.enemyHitboxes.push(e.userData.torso, e.userData.head);
+    }
+    updateHUD();
+    return S.enemies.length;
+  },
   toggleThirdPerson: () => { toggleCameraMode(); return S.thirdPerson; },
   measureScales: () => {
     const boxSize = (obj) => {

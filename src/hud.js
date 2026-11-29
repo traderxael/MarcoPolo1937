@@ -241,6 +241,68 @@ export function getCrosshairState() {
   return { gap: +currentCrosshairGap.toFixed(1), bloom: +S.crosshairBloom.toFixed(2), dmgCount: damageNumbers.length };
 }
 
+let _compassBuilt = false;
+let _lastCompassDeg = -1;
+const COMPASS_PX_PER_DEG = 2.4;
+const COMPASS_DIRS = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SO', 270: 'O', 315: 'NO' };
+
+function ensureCompassTrack() {
+  if (_compassBuilt) return;
+  const track = $('compassTrack');
+  if (!track) return;
+  _compassBuilt = true;
+  const frag = document.createDocumentFragment();
+  for (let deg = 0; deg < 1080; deg += 15) {
+    const norm = deg % 360;
+    const label = COMPASS_DIRS[norm];
+    const span = document.createElement('span');
+    span.className = label ? (norm % 90 === 0 ? 'cTick cCard' : 'cTick cInter') : 'cTick';
+    span.style.left = (deg * COMPASS_PX_PER_DEG) + 'px';
+    span.textContent = label || (norm % 30 === 0 ? String(norm) : '·');
+    frag.appendChild(span);
+  }
+  track.replaceChildren(frag);
+}
+
+export function updateCompass() {
+  const wrap = $('compassWrap');
+  const track = $('compassTrack');
+  if (!wrap || !track) return;
+  ensureCompassTrack();
+  const fx = -Math.sin(S.yaw);
+  const fz = -Math.cos(S.yaw);
+  const heading = ((Math.atan2(fx, -fz) * 180 / Math.PI) % 360 + 360) % 360;
+  const offsetPx = -(heading + 360) * COMPASS_PX_PER_DEG;
+  track.style.transform = `translate3d(${offsetPx.toFixed(1)}px, 0, 0)`;
+
+  const degInt = Math.round(heading) % 360;
+  if (degInt !== _lastCompassDeg) {
+    _lastCompassDeg = degInt;
+    const degEl = $('compassDeg');
+    if (degEl) {
+      const cardIdx = Math.round(degInt / 45) % 8;
+      const cardName = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][cardIdx];
+      degEl.textContent = `${String(degInt).padStart(3, '0')}° ${cardName}`;
+    }
+  }
+
+  const pip = $('compassObjPip');
+  if (pip) {
+    const tgt = S.storyWaypoint || (S.tankette && !S.tankette.userData.dead ? S.tankette.position : { x: -45, z: 0 });
+    const dx = (tgt.x ?? -45) - S.player.pos.x;
+    const dz = (tgt.z ?? 0) - S.player.pos.z;
+    if (dx * dx + dz * dz > 1) {
+      const objDeg = ((Math.atan2(dx, -dz) * 180 / Math.PI) % 360 + 360) % 360;
+      const delta = ((objDeg - heading + 540) % 360) - 180;
+      const clamped = Math.max(-62, Math.min(62, delta));
+      pip.style.transform = `translate3d(${(clamped * COMPASS_PX_PER_DEG).toFixed(1)}px, -50%, 0)`;
+      pip.style.opacity = Math.abs(delta) > 65 ? '0.55' : '1';
+    } else {
+      pip.style.opacity = '0';
+    }
+  }
+}
+
 export function addKillfeedEntry({ killer = 'Tú', victim = 'Fusilero japonés', weapon = 'Fusil', headshot = false, pts = 0, isAlly = false }) {
   const kf = $('killfeed');
   if (!kf) return;
@@ -321,6 +383,7 @@ export function clearKillfeed() {
 export function updateHUD() {
   const w = WEAPONS[S.current];
   if ($('hpbar')) $('hpbar').style.width = Math.max(0, Math.min(100, S.player.hp)) + '%';
+  if ($('bottomleft')) $('bottomleft').classList.toggle('low-hp', S.player.hp > 0 && S.player.hp <= 30);
   if ($('armorBar')) $('armorBar').style.width = Math.max(0, Math.min(100, (S.player.armor / 50) * 100)) + '%';
   if (S.mgMounted) {
     $('wname').textContent = 'Tipo 24 · Ametralladora fija [F]';

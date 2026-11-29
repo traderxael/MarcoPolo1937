@@ -13,6 +13,8 @@
   "videos": {},
   "models": {
     "enemy": "./models/soldado_japones_rig.glb",
+    "enemy_officer": "./models/soldado_japones_oficial_rig.glb",
+    "enemy_sniper": "./models/soldado_japones_tirador_rig.glb",
     "chinese": "./models/soldado_chino_rig.glb",
     "tankette": "./models/tanqueta_tipo94.glb",
     "mp18": "./models/mp18_ref.glb",
