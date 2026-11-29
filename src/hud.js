@@ -3,6 +3,8 @@ import { COMMANDER_PORTRAITS, MEDALS, SHOP_ITEMS, SQUAD_ORDERS, TACTICAL_BRIEFIN
 import { $, S, addScore } from './state.js';
 import { playMedalSound, playRadioChirp, playStreakSound, playSupply } from './audio.js';
 import { speakNarration } from './voice.js';
+import { closeModal, openModal } from './modal.js';
+import { setMixedLanguageText } from './lang.js';
 
 const damageNumbers = [];
 const _dmgProjVec = new THREE.Vector3();
@@ -16,7 +18,7 @@ let medalToastTimer = null;
 export function showMsg(txt, time = 1.5) {
   const el = $('msg');
   if (!el) return;
-  el.textContent = txt;
+  setMixedLanguageText(el, txt);
   el.style.opacity = '1';
   clearTimeout(showMsg._t);
   showMsg._t = setTimeout(() => { el.style.opacity = '0'; }, time * 1000);
@@ -66,8 +68,8 @@ export function renderCommanderPortrait(containerId, chapterIdx) {
 
 export function showRadio(sender, text, dur = 5.5, voiceKey = null) {
   if (!$('radioBox')) return;
-  $('radioSender').textContent = sender;
-  $('radioTxt').textContent = text;
+  setMixedLanguageText($('radioSender'), sender);
+  setMixedLanguageText($('radioTxt'), text);
   if ($('radioPortrait')) {
     const chIdx = S.gameMode === 'campaign' ? Math.min(9, Math.max(0, S.wave)) : 0;
     renderCommanderPortrait('radioPortrait', chIdx);
@@ -83,7 +85,7 @@ export function showRadio(sender, text, dur = 5.5, voiceKey = null) {
 
 export function showWaveBanner(zh, es) {
   if (!$('waveBanner')) return;
-  $('wbZh').textContent = zh;
+  setMixedLanguageText($('wbZh'), zh);
   $('wbEs').textContent = es;
   $('waveBanner').style.opacity = '1';
   clearTimeout(showWaveBanner._t);
@@ -93,8 +95,8 @@ export function showWaveBanner(zh, es) {
 export function showMedalToast(medal) {
   const el = $('medalToast');
   if (!el || !medal) return;
-  $('mtTitle').textContent = `MEDALLA DESBLOQUEADA · ${medal.title}`;
-  $('mtDesc').textContent = medal.desc;
+  setMixedLanguageText($('mtTitle'), `MEDALLA DESBLOQUEADA · ${medal.title}`);
+  setMixedLanguageText($('mtDesc'), medal.desc);
   el.classList.add('show');
   playMedalSound();
   clearTimeout(medalToastTimer);
@@ -328,7 +330,7 @@ export function addKillfeedEntry({ killer = 'Tú', victim = 'Fusilero japonés',
 export function showStreakBanner(main, sub) {
   const sb = $('streakBanner');
   if (!sb) return;
-  $('sbMain').textContent = main;
+  setMixedLanguageText($('sbMain'), main);
   $('sbSub').textContent = sub;
   sb.classList.remove('show');
   void sb.offsetWidth;
@@ -380,6 +382,20 @@ export function clearKillfeed() {
   if ($('streakBanner')) $('streakBanner').classList.remove('show');
 }
 
+function setWeaponName(name) {
+  const el = $('wname');
+  if (!el) return;
+  const [zh, es] = name.split(' · ');
+  if (!es) {
+    el.textContent = name;
+    return;
+  }
+  const zhSpan = document.createElement('span');
+  zhSpan.lang = 'zh-Hans';
+  zhSpan.textContent = zh;
+  el.replaceChildren(zhSpan, document.createTextNode(` · ${es}`));
+}
+
 export function updateHUD() {
   const w = WEAPONS[S.current];
   if ($('hpbar')) $('hpbar').style.width = Math.max(0, Math.min(100, S.player.hp)) + '%';
@@ -392,7 +408,7 @@ export function updateHUD() {
     $('mgHeatBar').style.width = Math.min(100, Math.round(S.mgHeat * 100)) + '%';
     $('mgHeatBar').style.background = S.mgOverheated ? '#ff4433' : (S.mgHeat > 0.7 ? '#f08a24' : '#e8c87a');
   } else {
-    $('wname').textContent = w.name;
+    setWeaponName(w.name);
     $('ammo').textContent = w.melee ? '∞' : `${w.ammo} / ${w.reserve}`;
     $('mgHeatWrap').classList.add('hidden');
   }
@@ -401,8 +417,8 @@ export function updateHUD() {
   if ($('bandageCount')) $('bandageCount').textContent = S.bandages;
   if ($('mortarCount')) $('mortarCount').textContent = S.mortarStrikes;
   if ($('scoreVal')) $('scoreVal').textContent = S.stats.score;
-  if ($('unitBadge')) $('unitBadge').textContent = getChineseUnitForTheater(S.currentTheater, S.wave).badge;
-  if ($('squadHud')) $('squadHud').textContent = `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`;
+  setMixedLanguageText($('unitBadge'), getChineseUnitForTheater(S.currentTheater, S.wave).badge);
+  setMixedLanguageText($('squadHud'), `ESCUADRÓN [T]: ${(SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover).label}`);
   const remaining = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
   if ($('enemyCount')) $('enemyCount').textContent = remaining;
   const slots = document.querySelectorAll('#weaponSlots .wSlot');
@@ -508,7 +524,7 @@ export function renderMedals(containerId) {
     const b = document.createElement('div');
     b.className = 'medalBadge' + (unlocked.has(m.id) ? ' unlocked' : '');
     b.title = m.desc;
-    b.textContent = (unlocked.has(m.id) ? '★ ' : '☆ ') + m.title;
+    setMixedLanguageText(b, (unlocked.has(m.id) ? '★ ' : '☆ ') + m.title);
     return b;
   });
   el.replaceChildren(...nodes);
@@ -574,7 +590,7 @@ export function renderStats(containerId) {
     const box = document.createElement('div');
     box.append(document.createTextNode(label));
     const b = document.createElement('b');
-    b.textContent = val;
+    setMixedLanguageText(b, val);
     box.append(b);
     return box;
   });
@@ -762,16 +778,16 @@ export function showTacticalBriefing(chapterIdx, onDone) {
   if (!ov) { if (onDone) onDone(); return; }
   const info = TACTICAL_BRIEFINGS[Math.min(TACTICAL_BRIEFINGS.length - 1, Math.max(0, chapterIdx))];
   const cmd = COMMANDER_PORTRAITS[Math.min(COMMANDER_PORTRAITS.length - 1, Math.max(0, chapterIdx))];
-  if ($('tacOpCode')) $('tacOpCode').textContent = info.opCode || 'OPERACIÓN LUGOUQIAO';
-  if ($('tacTitle')) $('tacTitle').textContent = info.title;
-  if ($('tacMeta')) $('tacMeta').textContent = `${info.date || ''} · ${info.location || ''} · ${info.unit || ''}`;
-  if ($('tacCmdName') && cmd) $('tacCmdName').textContent = cmd.name;
-  if ($('tacCmdUnit') && cmd) $('tacCmdUnit').textContent = cmd.unit;
+  if ($('tacOpCode')) setMixedLanguageText($('tacOpCode'), info.opCode || 'OPERACIÓN LUGOUQIAO');
+  if ($('tacTitle')) setMixedLanguageText($('tacTitle'), info.title);
+  if ($('tacMeta')) setMixedLanguageText($('tacMeta'), `${info.date || ''} · ${info.location || ''} · ${info.unit || ''}`);
+  if ($('tacCmdName') && cmd) setMixedLanguageText($('tacCmdName'), cmd.name);
+  if ($('tacCmdUnit') && cmd) setMixedLanguageText($('tacCmdUnit'), cmd.unit);
   renderCommanderPortrait('tacPortrait', chapterIdx);
   if ($('tacObjectives')) {
     const items = (info.objectives || []).map(txt => {
       const li = document.createElement('li');
-      li.textContent = txt;
+      setMixedLanguageText(li, txt);
       return li;
     });
     $('tacObjectives').replaceChildren(...items);
@@ -782,19 +798,21 @@ export function showTacticalBriefing(chapterIdx, onDone) {
   if (capEl) {
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduce) {
-      capEl.textContent = info.caption;
+      setMixedLanguageText(capEl, info.caption);
     } else {
       capEl.textContent = '';
       let i = 0;
       briefTypeTimer = setInterval(() => {
         i += 3;
-        capEl.textContent = info.caption.slice(0, i);
+        setMixedLanguageText(capEl, info.caption.slice(0, i));
         if (i >= info.caption.length) { clearInterval(briefTypeTimer); briefTypeTimer = null; }
       }, 18);
     }
   }
-  ov.classList.remove('hidden');
+  openModal(ov, $('tacSkipBtn'));
+  ov.onclose = () => { if (S.tacticalBrief && !ov.open) closeTacticalBriefing(); };
   S.tacticalBrief = { ch: chapterIdx, start: performance.now(), onDone };
+  syncTouchControlsVisibility();
   if (document.pointerLockElement) document.exitPointerLock();
   updateLockHint();
 }
@@ -805,7 +823,8 @@ export function closeTacticalBriefing() {
   briefTypeTimer = null;
   const done = S.tacticalBrief.onDone;
   S.tacticalBrief = null;
-  if ($('tacticalMapOverlay')) $('tacticalMapOverlay').classList.add('hidden');
+  closeModal($('tacticalMapOverlay'));
+  syncTouchControlsVisibility();
   updateLockHint();
   if (done) done();
   else if (S.alive && S.hooks.lockPointer && !isTouchActive()) S.hooks.lockPointer();
@@ -815,9 +834,11 @@ export function toggleSquadWheel(forceState = null) {
   if (!S.alive || S.paused || S.cinematic || S.shopOpen || S.inventoryOpen) return;
   const next = forceState !== null ? forceState : !S.squadWheelOpen;
   S.squadWheelOpen = next;
-  if ($('squadWheel')) $('squadWheel').classList.toggle('open', next);
+  if (next) openModal($('squadWheel'), $('squadButtons')?.querySelector('button'));
+  else closeModal($('squadWheel'));
   if (next && document.pointerLockElement) document.exitPointerLock();
   else if (!next && S.hooks.lockPointer && !isTouchActive()) S.hooks.lockPointer();
+  syncTouchControlsVisibility();
   updateLockHint();
 }
 
@@ -878,19 +899,24 @@ export function openShop(onContinue) {
   renderShopCards();
   renderMedals('shopMedals');
   renderTacticalMap($('shopMapCanvas'), S.wave % 4, 0.5);
-  if ($('shopModal')) $('shopModal').classList.remove('hidden');
+  openModal($('shopModal'), $('shopContinueBtn'));
+  syncTouchControlsVisibility();
   updateLockHint();
 }
 
 export function closeShop() {
   if (!S.shopOpen) return;
   S.shopOpen = false;
-  if ($('shopModal')) $('shopModal').classList.add('hidden');
+  closeModal($('shopModal'));
   const cb = S.shopContinueCb;
   S.shopContinueCb = null;
+  syncTouchControlsVisibility();
   updateLockHint();
   if (cb) cb();
 }
+
+$('squadWheel')?.addEventListener('close', () => { if (S.squadWheelOpen && !$('squadWheel')?.open) toggleSquadWheel(false); });
+$('shopModal')?.addEventListener('close', () => { if (S.shopOpen && !$('shopModal')?.open) closeShop(); });
 
 export function isTouchActive() {
   if (S.touchMode === 'on') return true;
@@ -901,8 +927,9 @@ export function isTouchActive() {
 export function syncTouchControlsVisibility() {
   const el = $('touchControls');
   if (!el) return;
-  const show = S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief && !S.inventoryOpen && isTouchActive();
+  const show = S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief && !S.inventoryOpen && !S.squadWheelOpen && isTouchActive();
   el.classList.toggle('active', show);
+  document.body.classList.toggle('touch-active', show);
   if (show && document.pointerLockElement) document.exitPointerLock();
 }
 
@@ -967,6 +994,7 @@ export function initTouchControls() {
   tap('tCamBtn', () => { if (S.hooks.toggleCameraMode) S.hooks.toggleCameraMode(); });
   tap('tSquadBtn', () => { toggleSquadWheel(); });
   tap('tInvBtn', () => { if (S.hooks.toggleInventory) S.hooks.toggleInventory(); });
+  $('tPauseBtn')?.addEventListener('click', () => { if (S.hooks.pauseGame) S.hooks.pauseGame(); });
   tap('tUseBtn', () => {
     if (S.hooks.tryStoryInteract && S.hooks.tryStoryInteract()) return;
     if (S.mgMounted || Math.hypot(S.player.pos.x - S.mgPos.x, S.player.pos.z - S.mgPos.z) < 3.2) {

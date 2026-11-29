@@ -26,12 +26,11 @@ body {
   background: #05070c;
   color: #e8e4d8;
   font-family: "Microsoft YaHei", "SimHei", "Segoe UI", sans-serif;
-  user-select: none;
-  touch-action: none;
 }
 
 canvas {
   display: block;
+  touch-action: none;
 }
 
 #hud {
@@ -1003,18 +1002,7 @@ canvas {
 
 /* Radial squad wheel [T] */
 #squadWheel {
-  position: fixed;
-  inset: 0;
-  z-index: 22;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: rgba(4, 6, 10, .45);
-  pointer-events: auto;
-}
-
-#squadWheel.open {
-  display: flex;
+  width: min(420px, 92vw);
 }
 
 .swPanel {
@@ -1079,6 +1067,83 @@ canvas {
   align-items: center;
   justify-content: center;
   background: radial-gradient(ellipse at center, rgba(18, 20, 26, .86), rgba(3, 4, 8, .97));
+}
+
+.card {
+  width: min(560px, 94vw);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  padding: 24px 28px;
+  border: 1px solid var(--hairline);
+  background: var(--dossier-card);
+  box-shadow: 0 22px 64px rgba(0, 0, 0, .86), inset 0 1px 0 rgba(255, 212, 71, .14);
+}
+
+.card.wide {
+  width: min(920px, 94vw);
+}
+
+dialog.gameDialog,
+dialog.squadDialog {
+  margin: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  max-width: 96vw;
+  max-height: 96dvh;
+  overflow: visible;
+}
+
+dialog.gameDialog[open],
+dialog.squadDialog[open] {
+  display: block;
+}
+
+dialog.gameDialog::backdrop,
+dialog.squadDialog::backdrop {
+  background: rgba(3, 5, 10, .82);
+  backdrop-filter: blur(4px);
+}
+
+dialog.tacticalDialog {
+  width: min(960px, 96vw);
+}
+
+dialog.codexDialog {
+  width: min(920px, 96vw);
+}
+
+.squadCloseForm {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.fallbackActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.fallbackActions .btn {
+  margin-top: 0;
+  margin-left: 0;
+}
+
+.noscriptNotice {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #05070c;
+  color: #efe7d4;
+  text-align: center;
+  font-size: 18px;
 }
 
 .menuGrid {
@@ -1177,12 +1242,6 @@ canvas {
   letter-spacing: 1px;
   margin-bottom: 4px;
   font-weight: 700;
-}
-
-.card.wide {
-  width: min(920px, 94vw);
-  max-height: 90vh;
-  overflow-y: auto;
 }
 
 .card .kicker {
@@ -1471,10 +1530,7 @@ canvas {
 }
 
 /* Animated tactical map & CoD War-Room briefing overlay */
-#tacticalMapOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 34;
+#tacticalMapOverlay[open] {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1926,6 +1982,64 @@ canvas {
   margin: 0;
 }
 
+.sourceRef {
+  color: var(--brass-bright);
+  font-size: 11px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.sourceRef:hover {
+  text-decoration: underline;
+}
+
+.historicalSources,
+.historicalGlossary {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  background: rgba(10, 12, 16, .55);
+}
+
+.historicalSources summary,
+.historicalGlossary summary {
+  cursor: pointer;
+  color: var(--brass-bright);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.historicalSources p,
+.historicalGlossary p {
+  margin: 10px 0 0;
+  color: #cfc9bb;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.historicalSources ul {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: #cfc9bb;
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.historicalSources li + li {
+  margin-top: 6px;
+}
+
+.historicalSources a {
+  color: var(--brass-bright);
+  text-underline-offset: 3px;
+}
+
+.creditsNote {
+  color: var(--muted-ink) !important;
+  font-size: 12px !important;
+}
+
 /* Mobile touch controls */
 #touchControls {
   position: fixed;
@@ -2000,6 +2114,17 @@ canvas {
 .tBtn.fire {
   background: rgba(165, 48, 32, .86);
   grid-column: span 2;
+}
+
+.touchPause {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  min-width: 64px;
+  min-height: 48px;
+  z-index: 2;
+  pointer-events: auto;
+  background: rgba(10, 13, 18, .9);
 }
 
 @media (max-width: 960px) {
@@ -2115,6 +2240,14 @@ canvas {
     right: 10px;
     font-size: 11px;
     letter-spacing: 1px;
+  }
+
+  body.touch-active #topright {
+    top: 70px;
+  }
+
+  body.touch-active #killfeed {
+    top: 210px;
   }
 
   #topright span {
@@ -2505,6 +2638,33 @@ dialog::backdrop {
   }
 }
 
+@media (max-width: 640px) {
+  #intro.overlay {
+    padding: 10px;
+    background:
+      radial-gradient(ellipse at 72% 45%, rgba(8, 12, 20, .34) 0%, rgba(6, 9, 14, .82) 72%, rgba(4, 6, 10, .94) 100%),
+      url('../assets/ui/lugouqiao_1937_keyart-800.webp') center / cover no-repeat;
+  }
+
+  .introDossier.card.wide {
+    padding: 14px;
+  }
+
+  .introBrandRow {
+    gap: 10px;
+  }
+
+  .introLead h1 {
+    font-size: clamp(28px, 8vw, 38px);
+    letter-spacing: 3px;
+  }
+
+  .introLead .kicker,
+  .introLead .date {
+    letter-spacing: 1.2px;
+  }
+}
+
 .tBtn {
   min-width: 48px;
   min-height: 48px;
@@ -2529,8 +2689,14 @@ dialog::backdrop {
   #inventoryDialog .invActBtn,
   .pillBtn,
   .btn,
-  .invHudBtn {
-    min-block-size: 44px;
+  .invHudBtn,
+  .shopBuy,
+  .swBtn,
+  #cineSkip,
+  .settingsRow input[type="range"],
+  summary {
+    min-block-size: 48px;
+    min-inline-size: 48px;
   }
 }
 
@@ -2582,6 +2748,9 @@ input:focus-visible,
   background:
     linear-gradient(180deg, rgba(6, 9, 14, .72), rgba(6, 9, 14, .88)),
     url('../assets/ui/lugouqiao_1937_keyart.png') center / cover no-repeat;
+  background:
+    linear-gradient(180deg, rgba(6, 9, 14, .72), rgba(6, 9, 14, .88)),
+    url('../assets/ui/lugouqiao_1937_keyart-800.webp') center / cover no-repeat;
   color: var(--brass);
 }
 
@@ -2660,12 +2829,15 @@ input:focus-visible,
   background:
     radial-gradient(ellipse at 72% 45%, rgba(8, 12, 20, .34) 0%, rgba(6, 9, 14, .82) 72%, rgba(4, 6, 10, .94) 100%),
     url('../assets/ui/lugouqiao_1937_keyart.png') center / cover no-repeat;
+  background:
+    radial-gradient(ellipse at 72% 45%, rgba(8, 12, 20, .34) 0%, rgba(6, 9, 14, .82) 72%, rgba(4, 6, 10, .94) 100%),
+    url('../assets/ui/lugouqiao_1937_keyart-1600.webp') center / cover no-repeat;
   padding: 20px;
 }
 
 .introDossier.card.wide {
   width: min(1100px, 95vw);
-  max-height: 92vh;
+  max-height: 92dvh;
   padding: 24px 28px;
   background: linear-gradient(135deg, rgba(10, 13, 19, .90) 0%, rgba(12, 16, 23, .82) 56%, rgba(10, 13, 19, .88) 100%);
   border: 1px solid var(--hairline);
@@ -2732,6 +2904,28 @@ input:focus-visible,
   letter-spacing: 2.5px;
   margin-bottom: 0;
   color: var(--muted-ink);
+}
+
+.introPitch {
+  max-width: 58ch;
+  margin: 4px 0 10px;
+  color: #d8d2c4;
+  font-size: clamp(14px, 1.4vw, 16px);
+  line-height: 1.55;
+}
+
+.bootStatus {
+  min-height: 1.2em;
+  margin-top: 6px;
+  color: var(--muted-ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.btn:disabled {
+  cursor: wait;
+  opacity: .55;
+  box-shadow: none;
 }
 
 .introLead .zhline {
@@ -3010,6 +3204,11 @@ input:focus-visible,
 
   .introDossier.card.wide {
     padding: 16px 16px;
+  }
+
+  .introActions .btn {
+    flex: 1 1 100%;
+    text-align: center;
   }
 
   .chapterGrid {

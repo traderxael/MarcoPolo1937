@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Auditoría integral en vivo (WebGL + Módulos ES + Accesibilidad WCAG) para MarcoPolo1937.
-Lanza servidor estático temporal en 127.0.0.1 si no hay otro activo en el puerto 8124.
+Auditoría de runtime en vivo (WebGL, módulos ES y accesibilidad básica) para MarcoPolo1937.
+Lanza un servidor estático temporal y comprueba el flujo principal. No sustituye una auditoría WCAG completa.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def run_audit() -> int:
     handler = functools.partial(QuietHandler, directory=str(ROOT))
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = srv.server_address[1]
-    URL = f"http://127.0.0.1:{port}/index.html"
+    URL = f"http://127.0.0.1:{port}/index.html?e2e=1"
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
 
@@ -54,7 +54,12 @@ def run_audit() -> int:
                 timeout=60000,
             )
             page.wait_for_timeout(400)
-            print("[audit] #intro visible, running WCAG + asset checks...", flush=True)
+            print("[audit] #intro visible, running runtime and accessibility checks...", flush=True)
+            page.wait_for_function(
+                "() => ['enemy','chinese','rifle','pistol','sword','mp18'].every(key => window.__demo?.assets?.().includes(key))",
+                polling=500,
+                timeout=60000,
+            )
 
             desktop = page.evaluate("""() => {
               const vp = document.querySelector('meta[name=viewport]')?.content || '';
@@ -109,7 +114,7 @@ def run_audit() -> int:
             page.wait_for_timeout(150)
             mobile_touch = page.evaluate("""() => {
               window.__demo.touch('on');
-              const btns = [...document.querySelectorAll('#touchButtons .tBtn')].map(b => {
+              const btns = [...document.querySelectorAll('#touchControls .tBtn')].map(b => {
                 const r = b.getBoundingClientRect();
                 return { id: b.id, w: Math.round(r.width), h: Math.round(r.height) };
               });
@@ -141,9 +146,15 @@ def run_audit() -> int:
                 failures.append("Dialog missing aria-modal or label")
             if not a11y_classes["hc"] or not a11y_classes["ls"]:
                 failures.append("Accessibility toggles failed")
+            if runtime["enemyCount"] < 2:
+                failures.append(f"Expected at least 2 runtime enemies, got {runtime['enemyCount']}")
+            if runtime["sceneCount"] <= 0:
+                failures.append("Runtime scene is empty")
+            if not runtime["portraitSrc"]:
+                failures.append("Commander portrait was not rendered")
             if mobile_touch["undersized"]:
                 failures.append(f"Undersized touch buttons: {mobile_touch['undersized']}")
-            for req_asset in ("enemy", "chinese", "tankette", "mp18", "cannon", "truck"):
+            for req_asset in ("enemy", "chinese", "rifle", "pistol", "sword", "mp18"):
                 if req_asset not in desktop["assets"]:
                     failures.append(f"Missing loaded 3D asset: {req_asset}")
             if len(desktop["animStats"].get("enemy", [])) < 6 or len(desktop["animStats"].get("chinese", [])) < 6:
@@ -155,7 +166,7 @@ def run_audit() -> int:
             if failures:
                 print("AUDIT FAILED:", failures, file=sys.stderr)
                 return 1
-            print("AUDIT PASSED: 0 errors, WCAG + WebGL verified.")
+            print("AUDIT PASSED: runtime checks completed with 0 errors. This is not a full WCAG certification.")
             return 0
     finally:
         pass

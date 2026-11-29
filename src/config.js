@@ -583,7 +583,7 @@ export const MID_WAVE_RADIOS = [
   ['INTELIGENCIA · 29.º EJÉRCITO', '¡Informe confirmado! El soldado Shimura ya apareció sano y salvo en su unidad, ¡pero el mando japonés ataca igualmente!'],
   ['PUESTO DE MANDO · WANPING', '¡El mayor Jin Zhenzhong ha sido herido en el parapeto norte, pero sigue dirigiendo el fuego! ¡Resistan!'],
   ['ESCUADRÓN DADAO · VANGUARDIA', '¡Combate en el puente ferroviario paralelo! Coordinad el fuego del escuadrón [T] y cuidado con granaderos Tipo 97.'],
-  ['RADIO DE CAMPAÑA · NANYUAN', '¡Los generales Tong Linge (佟麟阁) y Zhao Dengyu (赵登郁) han caído heroicamente en Nanyuan! ¡Último esfuerzo por sus compañeros!'],
+  ['RADIO DE CAMPAÑA · NANYUAN', '¡Los generales Tong Linge (佟麟阁) y Zhao Dengyu (赵登禹) han caído heroicamente en Nanyuan! ¡Último esfuerzo por sus compañeros!'],
   ['RADIO · PASO DE PINGXINGGUAN', '¡La 5.ª División imperial ha quedado cortada en la garganta de Shanxi! ¡Completen la destrucción del convoy!'],
   ['RADIO · ORILLA DEL SUZHOU', '¡La ciudad entera observa la resistencia de Sihang! Sigan combatiendo en el bulevar entre las ruinas.'],
   ['RADIO · GRAN CANAL', '¡Las líneas japonesas flaquean! Cada calle recuperada acerca la primera gran victoria de la guerra.'],
@@ -662,7 +662,7 @@ export const CINE_SCRIPTS = {
       {
         t0: 0, t1: 5.2, fromPos: [-8, 14.5, -9], toPos: [22, 10.5, -4], fromLook: [45, 9, 0], toLook: [48, 9, 0],
         tag: '28 DE JULIO DE 1937 · 06:10 · LA RUPTURA DE LA TREGUA Y NANYUAN',
-        zh: '佟麟阁、赵登郁将军殉国 · 最终防线',
+        zh: '佟麟阁、赵登禹将军殉国 · 最终防线',
         sub: 'Tras usar las negociaciones para traer divisiones desde Manchuria, Japón lanza el asalto total. ¡Resiste frente a la tanqueta Tipo 94 y cubre Beiping!',
         events: [
           { at: 0.2, fn: (S) => S.hooks.spawnArtilleryBlast(-10, DECK_TOP, 2.2) },

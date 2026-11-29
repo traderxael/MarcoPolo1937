@@ -88,6 +88,13 @@ function buildProceduralDefender() {
 }
 
 export function applySquadModels() {
+  const unit = getChineseUnitForTheater(S.currentTheater, S.wave);
+  const srcModel = S.ASSETS[unit.assetKey] || S.ASSETS.chinese;
+  const srcAnims = S.ASSET_ANIMS[unit.assetKey] || S.ASSET_ANIMS.chinese;
+  const squadKey = `${unit.assetKey}:${S.currentTheater}:${S.wave}`;
+  if (S.appliedSquadKey === squadKey && S.appliedSquadAsset === srcModel && S.defenders.length) return;
+  S.appliedSquadKey = squadKey;
+  S.appliedSquadAsset = srcModel;
   // Dispose previous defender instances cleanly when swapping theaters/historical units
   if (S.defenders.length) {
     for (const d of S.defenders) {
@@ -100,10 +107,6 @@ export function applySquadModels() {
       if (S.playerBoxes[i]?.isDefender) S.playerBoxes.splice(i, 1);
     }
   }
-
-  const unit = getChineseUnitForTheater(S.currentTheater, S.wave);
-  const srcModel = S.ASSETS[unit.assetKey] || S.ASSETS.chinese;
-  const srcAnims = S.ASSET_ANIMS[unit.assetKey] || S.ASSET_ANIMS.chinese;
 
   const specs = [
     { x: 41, z:  3.5, fallen: false, advX: 19, advZ:  2.5 },
@@ -241,7 +244,9 @@ export function setSquadOrder(order) {
   const info = SQUAD_ORDERS[order];
   if ($('squadHud')) $('squadHud').textContent = `ESCUADRÓN [T]: ${info.label}`;
   document.querySelectorAll('#squadButtons .swBtn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.order === order);
+    const active = btn.dataset.order === order;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
   if (order === 'advance') playChargeBugle();
   else playRadioChirp();

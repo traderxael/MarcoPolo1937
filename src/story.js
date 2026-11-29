@@ -9,6 +9,7 @@ import {
 import { spawnFireParticle, spawnPooledImpact, spawnPooledTracer } from './pools.js';
 import { applyPlayerDamage, spawnArtilleryBlast } from './weapons.js';
 import { speakNarration } from './voice.js';
+import { setMixedLanguageText } from './lang.js';
 
 const _proj = new THREE.Vector3();
 let subTimer = null;
@@ -17,8 +18,8 @@ let flagEndTimer = null;
 export function showStorySubtitle(speaker, text, dur = 6.5, voiceKey = null) {
   const wrap = $('storySub');
   if (!wrap) return;
-  if ($('storySpeaker')) $('storySpeaker').textContent = speaker || 'CRÓNICA HISTÓRICA';
-  if ($('storyText')) $('storyText').textContent = text || '';
+  if ($('storySpeaker')) setMixedLanguageText($('storySpeaker'), speaker || 'CRÓNICA HISTÓRICA');
+  if ($('storyText')) setMixedLanguageText($('storyText'), text || '');
   wrap.classList.add('show');
   clearTimeout(subTimer);
   subTimer = setTimeout(() => wrap.classList.remove('show'), dur * 1000);
@@ -58,7 +59,7 @@ export function renderObjectiveHud() {
   if (S.gameMode !== 'campaign') {
     const row = document.createElement('div');
     row.className = 'objRow active';
-    row.textContent = '◆ Resistir oleadas enemigas (无尽抗战)';
+    setMixedLanguageText(row, '◆ Resistir oleadas enemigas (无尽抗战)');
     listEl.replaceChildren(row);
     const total = Math.max(1, S.waveInitialCount || 1);
     const rem = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
@@ -70,7 +71,7 @@ export function renderObjectiveHud() {
   if (!m || !m.phases) {
     const row = document.createElement('div');
     row.className = 'objRow active';
-    row.textContent = '◆ ' + (S.wave === 3 ? 'Contener asalto y destruir la Tanqueta Tipo 94' : 'Contener el asalto japonés en Lugouqiao');
+    setMixedLanguageText(row, '◆ ' + (S.wave === 3 ? 'Contener asalto y destruir la Tanqueta Tipo 94' : 'Contener el asalto japonés en Lugouqiao'));
     listEl.replaceChildren(row);
     const total = Math.max(1, WAVES[S.wave] || S.waveInitialCount || 5);
     const rem = S.toSpawn + S.enemies.filter(e => !e.userData.dead).length + (S.tankette && !S.tankette.userData.dead ? 1 : 0);
@@ -88,7 +89,7 @@ export function renderObjectiveHud() {
     if (i === S.storyPhase && !done && p.type === 'hold_timer' && S.storyHoldMax > 0) {
       extra = ` · ${Math.ceil(S.storyHoldTimer)}s`;
     }
-    div.textContent = (done ? '✓ ' : '◆ ') + p.label + extra;
+    setMixedLanguageText(div, (done ? '✓ ' : '◆ ') + p.label + extra);
     nodes.push(div);
   }
   listEl.replaceChildren(...nodes);
@@ -558,7 +559,7 @@ export function updateObjectiveMarker() {
   py = Math.max(74, Math.min(h - 118, py));
   el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
   el.style.opacity = '1';
-  if ($('objMarkerLabel')) $('objMarkerLabel').textContent = `◆ ${wp.label} · ${Math.round(dist)}m`;
+  if ($('objMarkerLabel')) setMixedLanguageText($('objMarkerLabel'), `◆ ${wp.label} · ${Math.round(dist)}m`);
 }
 
 export function updateStory(dt, t) {
