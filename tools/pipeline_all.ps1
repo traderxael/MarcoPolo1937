@@ -29,10 +29,10 @@ try {
     if (-not (Test-Path $BlenderExe)) { throw "No se encontro Blender 5.3 en $BlenderExe" }
     Write-Host "=== 2. Ejecutando Blender 5.3 (Auto-Rig + RigidBody Bake) ===" -ForegroundColor Cyan
     if (Test-Path "models\_originales\soldado_japones_tpose.glb") {
-      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_japones_tpose.glb --output models/soldado_japones_rig.glb --height 1.80 --decimate 0.06 --max-tex 512
+      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_japones_tpose.glb --output models/soldado_japones_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
     }
     if (Test-Path "models\_originales\soldado_chino_tpose.glb") {
-      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_tpose.glb --output models/soldado_chino_rig.glb --height 1.80 --decimate 0.06 --max-tex 512
+      & $BlenderExe --background --python tools/blender/autorig_soldiers.py -- --input models/_originales/soldado_chino_tpose.glb --output models/soldado_chino_rig.glb --height 1.80 --decimate 0.20 --max-tex 512
     }
     & $BlenderExe --background --python tools/blender/bake_wanping_collapse.py -- --output assets/gflow/scenes/wanping_collapse.glb
   }

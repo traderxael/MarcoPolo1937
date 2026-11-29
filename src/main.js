@@ -735,7 +735,7 @@ export function beginGame(skipCine = false) {
 
   S.crosshairBloom = 0; S.bloomHoldTimer = 0; S.dryFireCd = 0; S.recoilPitch = 0; S.avatarHitT = 0;
   S.jumpBuffer = 0; S.parryTimer = 0; S.streakCount = 0; S.streakTimer = 0;
-  S.crouching = false; S.aiming = false; S.eyeHeight = 1.7;
+  S.crouching = false; S.aiming = false; S.eyeHeight = 1.64;
   if ($('crouchTag')) $('crouchTag').textContent = '';
   if ($('dirDmg')) $('dirDmg').style.opacity = '0';
   if ($('camTag')) $('camTag').textContent = S.thirdPerson ? '[3.ª PERSONA · V]' : '[1.ª PERSONA · V]';
@@ -747,7 +747,7 @@ export function beginGame(skipCine = false) {
   S.stats = { shots: 0, hits: 0, headshots: 0, kills: 0, score: 0, startTime: performance.now() };
   S.matchRecorded = false;
 
-  S.player.pos.set(34, DECK_TOP + 1.7, 0); S.player.feetY = DECK_TOP; S.player.velY = 0; S.player.onGround = true;
+  S.player.pos.set(34, DECK_TOP + 1.64, 0); S.player.feetY = DECK_TOP; S.player.velY = 0; S.player.onGround = true;
   S.player.hp = 100; S.player.armor = 50;
   S.yaw = S.targetYaw = Math.PI / 2; S.pitch = S.targetPitch = -0.02; S.tpBlend = S.thirdPerson ? 1 : 0;
   S.camera.fov = 74; S.camera.updateProjectionMatrix();
@@ -1048,7 +1048,7 @@ function animate() {
         } else {
           S.player.feetY = floorY;
         }
-        S.eyeHeight += ((S.crouching ? 1.02 : 1.7) - S.eyeHeight) * Math.min(1, dt * 10);
+        S.eyeHeight += ((S.crouching ? 0.98 : 1.64) - S.eyeHeight) * Math.min(1, dt * 10);
         S.player.pos.y = S.player.feetY + S.eyeHeight;
 
         const wantThird = S.thirdPerson && !S.mgMounted;
@@ -1057,9 +1057,9 @@ function animate() {
           const camFwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(viewPitch, S.yaw, 0, 'YXZ'));
           const camRight = new THREE.Vector3(Math.cos(S.yaw), 0, -Math.sin(S.yaw));
           const camUp = new THREE.Vector3().crossVectors(camRight, camFwd).normalize();
-          const backDist = S.aiming ? 1.72 : 3.05;
-          const sideDist = S.aiming ? 0.64 : 0.78;
-          const upDist = S.aiming ? 0.14 : 0.24;
+          const backDist = S.aiming ? 1.55 : 2.55;
+          const sideDist = S.aiming ? 0.50 : 0.62;
+          const upDist = S.aiming ? 0.08 : 0.16;
           const pivot = S.player.pos.clone();
           const desired = pivot.clone()
             .addScaledVector(camFwd, -backDist)
@@ -1118,9 +1118,9 @@ function animate() {
               jump: S.player.onGround ? 0 : 1
             });
           }
-          if (S.playerGearRig) {
+          if (S.playerGearRig && !S.playerAnimCtrl) {
             const pStride = Math.sin(t * 9.0) * ((movingNow && S.player.onGround) ? 1 : 0);
-            S.playerGearRig.position.y = 1.05 + Math.abs(pStride) * 0.045;
+            S.playerGearRig.position.y = 0.80 + Math.abs(pStride) * 0.04;
             S.playerGearRig.rotation.y = pStride * 0.10;
             S.playerGearRig.rotation.x = -S.recoil * 0.16;
           }
@@ -1474,6 +1474,23 @@ window.__demo = {
   touch: (mode) => { S.touchMode = mode; syncTouchControlsVisibility(); },
   assets: () => Object.keys(S.ASSETS),
   animStats: () => ({ enemy: (S.ASSET_ANIMS.enemy || []).map(c => c.name), chinese: (S.ASSET_ANIMS.chinese || []).map(c => c.name) }),
+  toggleThirdPerson: () => { toggleCameraMode(); return S.thirdPerson; },
+  measureScales: () => {
+    const boxSize = (obj) => {
+      if (!obj) return null;
+      obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj);
+      const sz = b.getSize(new THREE.Vector3());
+      return { x: +sz.x.toFixed(2), y: +sz.y.toFixed(2), z: +sz.z.toFixed(2), minY: +b.min.y.toFixed(2), maxY: +b.max.y.toFixed(2) };
+    };
+    return {
+      eyeHeight: +S.eyeHeight.toFixed(2),
+      enemy: boxSize(S.enemies[0]?.userData?.model || S.enemies[0]),
+      ally: boxSize(S.defenders[0]?.s),
+      avatar: boxSize(S.playerAvatarBody),
+      tankette: boxSize(S.tankette)
+    };
+  },
   sceneCount: () => S.scene.children.length,
   view: (y, p) => { S.yaw = S.targetYaw = y; if (p !== undefined) S.pitch = S.targetPitch = p; S.recoilPitch = 0; S.camera.rotation.y = S.yaw; S.camera.rotation.x = S.pitch; }
 };

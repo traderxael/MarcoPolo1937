@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DECK_TOP, SQUAD_ORDERS } from './config.js';
 import { $, S } from './state.js';
 import { fitModel, makeLiving, mat } from './world.js';
-import { createAnimController, hasRiggedAnimations } from './anim.js';
+import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
 import { noiseBurst, playChargeBugle, playRadioChirp } from './audio.js';
 import { speakNarration } from './voice.js';
 import { spawnPooledTracer } from './pools.js';
@@ -79,10 +79,10 @@ export function addChinese29thGear(parent) {
 function buildProceduralDefender() {
   const g = new THREE.Group();
   const uni = mat(0x6d7758, 0.92);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.66, 1.0, 0.36), uni);
-  body.position.y = 1.25;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 8, 6), mat(0xb89572, 0.85));
-  head.position.y = 1.96;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.78, 0.30), uni);
+  body.position.y = 0.96;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), mat(0xb89572, 0.85));
+  head.position.y = 1.54;
   g.add(body, head);
   return g;
 }
@@ -95,45 +95,57 @@ export function applySquadModels() {
   ];
   specs.forEach((spSpec, i) => {
     const wrap = new THREE.Group();
-    let living = null, animCtrl = null;
+    let living = null, animCtrl = null, chRigged = false, soldierMesh = null;
     if (S.ASSETS.chinese) {
-      const chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
-      const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
-      wrap.add(s);
+      chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
+      soldierMesh = fitModel(S.ASSETS.chinese, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8a8d70, noCastShadow: true, clothMicroNormal: true });
+      wrap.add(soldierMesh);
       if (chRigged) {
-        animCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
+        animCtrl = createAnimController(soldierMesh, S.ASSET_ANIMS.chinese);
       } else {
-        living = makeLiving(s, { rimColor: 0x8ec8ff, rimInt: 0.36 });
+        living = makeLiving(soldierMesh, { rimColor: 0x8ec8ff, rimInt: 0.36 });
       }
     } else {
       wrap.add(buildProceduralDefender());
     }
     const upperRig = new THREE.Group();
-    upperRig.position.y = 1.05;
+    upperRig.position.y = chRigged ? 0.80 : 0.78;
     const gearOff = new THREE.Group();
-    gearOff.position.y = -1.05;
+    gearOff.position.y = chRigged ? -0.80 : -1.06;
+    if (!chRigged) upperRig.scale.setScalar(0.74);
     upperRig.add(gearOff);
     wrap.add(upperRig);
 
     let riflePivot = null;
     if (!spSpec.fallen) {
-      addChinese29thGear(gearOff);
       riflePivot = new THREE.Group();
-      riflePivot.position.set(0.30, 1.32, 0.30);
+      riflePivot.scale.setScalar(0.76);
       const rStk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.68), mat(0x5c3c22, 0.85));
       const rBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.85, 6), mat(0x282b2e, 0.45, 0.78));
       rBbl.rotation.x = Math.PI / 2;
       rBbl.position.set(0, 0.03, 0.38);
       riflePivot.add(rStk, rBbl);
-      gearOff.add(riflePivot);
+
+      if (chRigged && soldierMesh) {
+        riflePivot.userData.boneAttached = Boolean(attachToBone(soldierMesh, 'RightHand', riflePivot, [0, -0.04, 0.14], [0.06, 0, 0]));
+        if (!riflePivot.userData.boneAttached) { riflePivot.position.set(0.22, 1.02, 0.24); wrap.add(riflePivot); }
+        const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), mat(0xc9261d, 0.72));
+        if (attachToBone(soldierMesh, 'Spine2', ribbon, [0.06, 0.04, -0.19], [0, 0, -0.35])) {
+          wrap.userData.ribbonMesh = ribbon;
+        }
+      } else {
+        addChinese29thGear(gearOff);
+        riflePivot.position.set(0.30, 1.32, 0.30);
+        gearOff.add(riflePivot);
+      }
     }
     const allyFlash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
     allyFlash.rotation.x = Math.PI / 2;
-    allyFlash.position.set(0.30, 1.36, 1.12);
+    allyFlash.position.set(0.24, 1.18, 0.82);
     allyFlash.visible = false;
-    gearOff.add(allyFlash);
+    wrap.add(allyFlash);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
-    sp.position.y = 1.1; sp.castShadow = !spSpec.fallen;
+    sp.position.y = 0.82; sp.castShadow = !spSpec.fallen;
     wrap.add(sp);
 
     wrap.position.set(spSpec.x, DECK_TOP, spSpec.z);
@@ -284,14 +296,14 @@ export function updateSquad(dt, t) {
     if (m35) {
       m35.visible = (S.currentTheater === 'shanghai' || S.currentTheater === 'hunan' || S.wave >= 5);
     }
-    if (d.upperRig) {
+    if (d.upperRig && !d.animCtrl) {
       const stride = Math.sin((t + d.phase) * 8.5);
       const coverDuck = (S.squadOrder === 'cover' && !moving) ? 1 : 0;
-      d.upperRig.position.y = (coverDuck ? 0.84 : 1.05) + Math.abs(stride) * 0.045 * (moving ? 1 : 0);
+      d.upperRig.position.y = (coverDuck ? 0.62 : 0.78) + Math.abs(stride) * 0.04 * (moving ? 1 : 0);
       d.upperRig.rotation.y = stride * 0.10 * (moving ? 1 : 0);
       d.upperRig.rotation.x = -d.fireAnim * 0.30;
     }
-    if (d.riflePivot) {
+    if (d.riflePivot && !d.riflePivot.userData.boneAttached) {
       d.riflePivot.position.z = 0.30 - d.fireAnim * 0.16;
       d.riflePivot.rotation.x = -d.fireAnim * 0.22;
     }
@@ -314,11 +326,11 @@ export function updateSquad(dt, t) {
       if (d.fireT <= 0 && !S.cinematic) {
         d.fireT = fireInterval + Math.random() * 0.9;
         d.fireAnim = 0.25;
-        const from = d.s.position.clone(); from.y += 1.55;
-        from.x += Math.sin(d.s.rotation.y) * 0.7;
-        from.z += Math.cos(d.s.rotation.y) * 0.7;
+        const from = d.s.position.clone(); from.y += 1.22;
+        from.x += Math.sin(d.s.rotation.y) * 0.65;
+        from.z += Math.cos(d.s.rotation.y) * 0.65;
         const to = target.position.clone();
-        to.y += 1.35 + (Math.random() - 0.5) * 0.4;
+        to.y += 1.05 + (Math.random() - 0.5) * 0.32;
         to.z += (Math.random() - 0.5) * 0.5;
         spawnPooledTracer(from, to, 0xffe48a);
         noiseBurst(0.1, 0.1, 1600, d.s.position);
@@ -344,8 +356,8 @@ export function updateSquad(dt, t) {
       if (d.fireT <= 0 && !S.cinematic) {
         d.fireT = fireInterval + Math.random();
         d.fireAnim = 0.25;
-        const from = d.s.position.clone(); from.y += 1.55;
-        const to = S.tankette.position.clone().add(new THREE.Vector3(0, 1.15, (Math.random() - 0.5) * 0.8));
+        const from = d.s.position.clone(); from.y += 1.22;
+        const to = S.tankette.position.clone().add(new THREE.Vector3(0, 0.95, (Math.random() - 0.5) * 0.8));
         spawnPooledTracer(from, to, 0xffe48a);
         noiseBurst(0.1, 0.1, 1600, d.s.position);
         if (S.hooks.damageTankette) S.hooks.damageTankette(10, false, to, '29.º Ejército', null, 'hull');

@@ -51,9 +51,9 @@ export const S = {
   MAT_CACHE: new Map(),
   HITBOX_MAT: new THREE.MeshBasicMaterial({ visible: false }),
   SHADOW_PROXY_MAT: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }),
-  SHADOW_PROXY_GEO: new THREE.CylinderGeometry(0.30, 0.34, 2.2, 6),
-  ENEMY_TORSO_GEO: new THREE.BoxGeometry(0.92, 1.88, 0.72),
-  ENEMY_HEAD_GEO: new THREE.BoxGeometry(0.54, 0.60, 0.54),
+  SHADOW_PROXY_GEO: new THREE.CylinderGeometry(0.24, 0.28, 1.65, 6),
+  ENEMY_TORSO_GEO: new THREE.BoxGeometry(0.62, 1.24, 0.48),
+  ENEMY_HEAD_GEO: new THREE.BoxGeometry(0.38, 0.40, 0.38),
   ENEMY_FLASH_GEO: new THREE.ConeGeometry(0.09, 0.34, 5),
   ENEMY_FLASH_MAT: new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: 0.9, depthWrite: false }),
 
@@ -80,7 +80,7 @@ export const S = {
 
   // Player state
   player: {
-    pos: new THREE.Vector3(34, DECK_TOP + 1.7, 0),
+    pos: new THREE.Vector3(34, DECK_TOP + 1.64, 0),
     hp: 100,
     armor: 50,
     yaw: Math.PI / 2,
@@ -100,7 +100,7 @@ export const S = {
   paused: false,
   aiming: false,
   crouching: false,
-  eyeHeight: 1.7,
+  eyeHeight: 1.64,
   mouseSens: 1.0,
   supplyCooldown: 0,
   thirdPerson: false,

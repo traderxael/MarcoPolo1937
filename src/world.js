@@ -29,15 +29,33 @@ export function box(w, h, d, colorOrMat, x, y, z, parent = S.scene, opts = {}) {
   return m;
 }
 
+function computeRestBox(root) {
+  let hasSkinned = false;
+  root.traverse(o => { if (o.isSkinnedMesh) hasSkinned = true; });
+  if (!hasSkinned) return new THREE.Box3().setFromObject(root);
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const tmp = new THREE.Box3();
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+    if (!o.geometry.boundingBox) return;
+    tmp.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+    box.union(tmp);
+  });
+  return box.isEmpty() ? new THREE.Box3().setFromObject(root) : box;
+}
+
 export function fitModel(src, targetLongest, opt = {}) {
   const m = cloneSkinnedModel(src);
-  const bb0 = new THREE.Box3().setFromObject(m);
+  m.updateMatrixWorld(true);
+  const bb0 = computeRestBox(m);
   const size = bb0.getSize(new THREE.Vector3());
   const longest = Math.max(size.x, size.y, size.z) || 1;
   m.scale.setScalar(targetLongest / longest);
   m.rotation.set(opt.rotX || 0, opt.rotY || 0, opt.rotZ || 0);
   m.updateMatrixWorld(true);
-  const bb = new THREE.Box3().setFromObject(m);
+  const bb = computeRestBox(m);
   const c = bb.getCenter(new THREE.Vector3());
   m.position.set(-c.x + (opt.dx || 0), (opt.bottom ? -bb.min.y : -c.y) + (opt.dy || 0), -c.z + (opt.dz || 0));
   m.traverse(o => {
@@ -61,6 +79,8 @@ export function fitModel(src, targetLongest, opt = {}) {
     }
   });
   m.userData.baseY = m.position.y;
+  m.userData.baseScale = m.scale.clone();
+  m.userData.baseScaleY = m.scale.y;
   return m;
 }
 

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { DECK_TOP, DIFFS, ENEMY_ROLES, WAVES } from './config.js';
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, fitModel, makeLiving, mat } from './world.js';
-import { createAnimController, hasRiggedAnimations } from './anim.js';
+import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
 import { spawnRigidBody, triggerBoneRagdoll } from './physics.js';
 import {
   noiseBurst, playBulletWhizz, playExplosion, playHit, playMortarWhistle, playOfficerWhistle,
@@ -79,107 +79,114 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
 
-  const torso = new THREE.Mesh(S.ENEMY_TORSO_GEO, S.HITBOX_MAT); torso.position.y = 1.02; g.add(torso);
-  const head = new THREE.Mesh(S.ENEMY_HEAD_GEO, S.HITBOX_MAT); head.position.y = 2.26; g.add(head);
+  const torso = new THREE.Mesh(S.ENEMY_TORSO_GEO, S.HITBOX_MAT); torso.position.y = 0.72; g.add(torso);
+  const head = new THREE.Mesh(S.ENEMY_HEAD_GEO, S.HITBOX_MAT); head.position.y = 1.56; g.add(head);
   const shadowProxy = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
-  shadowProxy.position.y = 1.1; shadowProxy.castShadow = true; g.add(shadowProxy);
+  shadowProxy.position.y = 0.82; shadowProxy.castShadow = true; g.add(shadowProxy);
 
   const eflash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
   eflash.rotation.x = Math.PI / 2;
-  eflash.position.set(0.42, 1.15, 0.72);
+  eflash.position.set(0.28, 1.16, 0.62);
   eflash.visible = false;
   g.add(eflash);
 
-  // Articulación superior para bobbing, torsión de paso, retroceso de disparo y crouch
+  const enemyRigged = Boolean(S.ASSETS.enemy && hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy));
+
+  // Articulación superior para modelos sin esqueleto; en riggeados las armas se acoplan a los huesos
   const upperRig = new THREE.Group();
-  upperRig.position.y = 1.05;
+  upperRig.position.y = enemyRigged ? 0.80 : 0.78;
   const gearRoot = new THREE.Group();
-  gearRoot.position.y = -1.05;
+  gearRoot.position.y = enemyRigged ? -0.80 : -1.08;
+  if (!enemyRigged) upperRig.scale.setScalar(0.74);
   upperRig.add(gearRoot);
   g.add(upperRig);
 
   let helmetMesh = null;
   let antennaMesh = null;
   let gunPivot = null;
-  if (role === 'officer') {
-    const cap = new THREE.Group();
-    cap.position.set(0, 2.27, 0.03);
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.14, 10), mat(0x5b5139, 0.85));
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.186, 0.186, 0.045, 10), mat(0x8c241c, 0.75));
-    band.position.y = -0.04;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.14), mat(0x1f1a15, 0.48, 0.22));
-    visor.position.set(0, -0.055, 0.16);
-    const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xe8c87a, 0.35, 0.8));
-    star.position.set(0, 0.02, 0.195);
-    cap.add(crown, band, visor, star);
-    gearRoot.add(cap);
-    helmetMesh = cap;
+  if (!enemyRigged) {
+    if (role === 'officer') {
+      const cap = new THREE.Group();
+      cap.position.set(0, 2.27, 0.03);
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.14, 10), mat(0x5b5139, 0.85));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.186, 0.186, 0.045, 10), mat(0x8c241c, 0.75));
+      band.position.y = -0.04;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, 0.14), mat(0x1f1a15, 0.48, 0.22));
+      visor.position.set(0, -0.055, 0.16);
+      const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xe8c87a, 0.35, 0.8));
+      star.position.set(0, 0.02, 0.195);
+      cap.add(crown, band, visor, star);
+      gearRoot.add(cap);
+      helmetMesh = cap;
 
-    const sash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.46), mat(0x9a261e, 0.78));
-    sash.position.set(0, 1.52, 0.02);
-    sash.rotation.z = 0.52;
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.075, 0.42), LEATHER_MAT);
-    belt.position.set(0, 1.08, 0);
-    const hipScab = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.065), STEEL_IJA_MAT);
-    hipScab.position.set(-0.34, 0.92, -0.14);
-    hipScab.rotation.set(0.65, 0, 0.14);
-    gearRoot.add(sash, belt, hipScab);
-  } else {
-    const hGrp = new THREE.Group();
-    hGrp.position.set(0, 2.21, 0.02);
-    const dome = new THREE.Mesh(HELMET_GEO, HELMET_MAT);
-    const brim = new THREE.Mesh(HELMET_BRIM_GEO, HELMET_MAT);
-    brim.rotation.x = Math.PI / 2;
-    brim.position.y = 0.02;
-    const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xc7a352, 0.4, 0.7));
-    star.position.set(0, 0.09, 0.21);
-    hGrp.add(dome, brim, star);
-    if (role === 'rifleman' || role === 'charger') {
-      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), CANVAS_IJA_MAT);
-      flap.position.set(0, -0.06, -0.20);
-      flap.rotation.x = 0.16;
-      hGrp.add(flap);
-    }
-    gearRoot.add(hGrp);
-    helmetMesh = hGrp;
+      const sash = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.46), mat(0x9a261e, 0.78));
+      sash.position.set(0, 1.52, 0.02);
+      sash.rotation.z = 0.52;
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.075, 0.42), LEATHER_MAT);
+      belt.position.set(0, 1.08, 0);
+      const hipScab = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.88, 0.065), STEEL_IJA_MAT);
+      hipScab.position.set(-0.34, 0.92, -0.14);
+      hipScab.rotation.set(0.65, 0, 0.14);
+      gearRoot.add(sash, belt, hipScab);
+    } else {
+      const hGrp = new THREE.Group();
+      hGrp.position.set(0, 2.21, 0.02);
+      const dome = new THREE.Mesh(HELMET_GEO, HELMET_MAT);
+      const brim = new THREE.Mesh(HELMET_BRIM_GEO, HELMET_MAT);
+      brim.rotation.x = Math.PI / 2;
+      brim.position.y = 0.02;
+      const star = new THREE.Mesh(HELMET_STAR_GEO, mat(0xc7a352, 0.4, 0.7));
+      star.position.set(0, 0.09, 0.21);
+      hGrp.add(dome, brim, star);
+      if (role === 'rifleman' || role === 'charger') {
+        const flap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.04), CANVAS_IJA_MAT);
+        flap.position.set(0, -0.06, -0.20);
+        flap.rotation.x = 0.16;
+        hGrp.add(flap);
+      }
+      gearRoot.add(hGrp);
+      helmetMesh = hGrp;
 
-    if (role !== 'mortar') {
-      const pack = new THREE.Mesh(PACK_GEO, CANVAS_IJA_MAT);
-      pack.position.set(0, 1.44, -0.29);
-      const roll = new THREE.Mesh(ROLL_GEO, mat(0x55523b, 0.95));
-      roll.rotation.z = Math.PI / 2;
-      roll.position.set(0, 1.70, -0.28);
-      gearRoot.add(pack, roll);
+      if (role !== 'mortar') {
+        const pack = new THREE.Mesh(PACK_GEO, CANVAS_IJA_MAT);
+        pack.position.set(0, 1.44, -0.29);
+        const roll = new THREE.Mesh(ROLL_GEO, mat(0x55523b, 0.95));
+        roll.rotation.z = Math.PI / 2;
+        roll.position.set(0, 1.70, -0.28);
+        gearRoot.add(pack, roll);
+      }
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.075, 0.42), LEATHER_MAT);
+      belt.position.set(0, 1.08, 0);
+      gearRoot.add(belt);
+      for (const px of [-0.18, 0.18]) {
+        const pouch = new THREE.Mesh(POUCH_GEO, LEATHER_MAT);
+        pouch.position.set(px, 1.10, 0.23);
+        gearRoot.add(pouch);
+      }
+      const canteen = new THREE.Mesh(CANTEEN_GEO, mat(0x4b4e42, 0.72, 0.28));
+      canteen.position.set(0.34, 1.04, -0.05);
+      canteen.rotation.z = -0.18;
+      gearRoot.add(canteen);
     }
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.075, 0.42), LEATHER_MAT);
-    belt.position.set(0, 1.08, 0);
-    gearRoot.add(belt);
-    for (const px of [-0.18, 0.18]) {
-      const pouch = new THREE.Mesh(POUCH_GEO, LEATHER_MAT);
-      pouch.position.set(px, 1.10, 0.23);
-      gearRoot.add(pouch);
-    }
-    const canteen = new THREE.Mesh(CANTEEN_GEO, mat(0x4b4e42, 0.72, 0.28));
-    canteen.position.set(0.34, 1.04, -0.05);
-    canteen.rotation.z = -0.18;
-    gearRoot.add(canteen);
   }
 
   let glint = null;
   if (role === 'sniper') {
     glint = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 6, 5),
+      new THREE.SphereGeometry(0.085, 6, 5),
       new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.9, 1.9), transparent: true, opacity: 0.95 })
     );
-    glint.position.set(0.38, 1.48, 0.95);
+    glint.position.set(0.24, 1.24, 0.65);
     glint.visible = false;
-    gearRoot.add(glint);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.54), mat(0x3a4734, 0.98));
-    hood.position.set(0, 2.12, -0.04);
-    gearRoot.add(hood);
+    g.add(glint);
+    if (!enemyRigged) {
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.54), mat(0x3a4734, 0.98));
+      hood.position.set(0, 2.12, -0.04);
+      gearRoot.add(hood);
+    }
 
     gunPivot = new THREE.Group();
-    gunPivot.position.set(0.36, 1.38, 0.28);
+    gunPivot.scale.setScalar(0.76);
     const stk = new THREE.Mesh(STOCK_GEO, WOOD_IJA_MAT);
     const longBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 1.05, 6), STEEL_IJA_MAT);
     longBbl.rotation.x = Math.PI / 2;
@@ -188,10 +195,13 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     scope.rotation.x = Math.PI / 2;
     scope.position.set(0, 0.08, 0.17);
     gunPivot.add(stk, longBbl, scope);
-    gearRoot.add(gunPivot);
+    if (!enemyRigged) {
+      gunPivot.position.set(0.36, 1.38, 0.28);
+      gearRoot.add(gunPivot);
+    }
   } else if (role === 'charger' || role === 'rifleman' || role === 'grenadier') {
     gunPivot = new THREE.Group();
-    gunPivot.position.set(0.34, 1.24, 0.34);
+    gunPivot.scale.setScalar(0.76);
     const stk = new THREE.Mesh(STOCK_GEO, WOOD_IJA_MAT);
     const bbl = new THREE.Mesh(BARREL_GEO, STEEL_IJA_MAT);
     bbl.rotation.x = Math.PI / 2;
@@ -203,13 +213,16 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
       bay.position.set(0, 0.03, 0.92);
       gunPivot.add(bay);
     }
-    gearRoot.add(gunPivot);
-    if (role === 'grenadier') {
-      for (const [gx, gy] of [[-0.14, 1.54], [0.0, 1.46], [0.14, 1.38]]) {
-        const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), mat(0x2f352e, 0.6, 0.4));
-        gr.position.set(gx, gy, 0.27);
-        gr.rotation.z = 0.25;
-        gearRoot.add(gr);
+    if (!enemyRigged) {
+      gunPivot.position.set(0.34, 1.24, 0.34);
+      gearRoot.add(gunPivot);
+      if (role === 'grenadier') {
+        for (const [gx, gy] of [[-0.14, 1.54], [0.0, 1.46], [0.14, 1.38]]) {
+          const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), mat(0x2f352e, 0.6, 0.4));
+          gr.position.set(gx, gy, 0.27);
+          gr.rotation.z = 0.25;
+          gearRoot.add(gr);
+        }
       }
     }
   }
@@ -217,8 +230,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
   let katana = null;
   if (role === 'officer') {
     katana = new THREE.Group();
-    katana.position.set(0.45, 1.35, 0.45);
-    katana.rotation.set(0.85, 0, -0.2);
+    katana.scale.setScalar(0.76);
     const blade = new THREE.Mesh(new THREE.BoxGeometry(0.032, 1.06, 0.055), mat(0xe0e8f0, 0.2, 0.92));
     blade.position.y = 0.22;
     const tsuba = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.025, 8), mat(0xd4a64a, 0.32, 0.84));
@@ -228,34 +240,52 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     const tassel = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.16, 0.015), mat(0xc83226, 0.72));
     tassel.position.set(0.03, -0.52, -0.02);
     katana.add(blade, tsuba, hilt, tassel);
-    gearRoot.add(katana);
+    if (!enemyRigged) {
+      katana.position.set(0.45, 1.35, 0.45);
+      katana.rotation.set(0.85, 0, -0.2);
+      gearRoot.add(katana);
+    }
   } else if (role === 'mortar') {
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.94, 8), mat(0x2f3430, 0.75, 0.45));
-    tube.position.set(-0.32, 1.46, -0.22);
-    tube.rotation.z = 0.28;
-    const baseplate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.20), STEEL_IJA_MAT);
-    baseplate.position.set(-0.45, 1.03, -0.22);
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 0.25), mat(0x474534, 0.9));
-    pack.position.set(0, 1.46, -0.28);
-    antennaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.01, 1.05, 4), mat(0x7c8288, 0.4, 0.7));
-    antennaMesh.position.set(0.16, 2.08, -0.34);
-    gearRoot.add(tube, baseplate, pack, antennaMesh);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.72, 8), mat(0x2f3430, 0.75, 0.45));
+    antennaMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.78, 4), mat(0x7c8288, 0.4, 0.7));
+    if (!enemyRigged) {
+      tube.position.set(-0.32, 1.46, -0.22);
+      tube.rotation.z = 0.28;
+      const baseplate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.20), STEEL_IJA_MAT);
+      baseplate.position.set(-0.45, 1.03, -0.22);
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 0.25), mat(0x474534, 0.9));
+      pack.position.set(0, 1.46, -0.28);
+      antennaMesh.position.set(0.16, 2.08, -0.34);
+      gearRoot.add(tube, baseplate, pack, antennaMesh);
+    }
   }
 
   let model = null, living = null, animCtrl = null;
   if (S.ASSETS.enemy) {
-    const enemyRigged = hasRiggedAnimations(S.ASSETS.enemy, S.ASSET_ANIMS.enemy);
-    model = fitModel(S.ASSETS.enemy, 2.55, { bottom: true, rotY: enemyRigged ? 0 : -0.45, tint: spec.tint, noCastShadow: true, clothMicroNormal: true });
+    model = fitModel(S.ASSETS.enemy, 1.78, { bottom: true, rotY: enemyRigged ? 0 : -0.45, tint: spec.tint, noCastShadow: true, clothMicroNormal: true });
     g.add(model);
     if (enemyRigged) {
       animCtrl = createAnimController(model, S.ASSET_ANIMS.enemy);
+      if (gunPivot) {
+        gunPivot.userData.boneAttached = Boolean(attachToBone(model, 'RightHand', gunPivot, [0, -0.04, 0.14], [0.06, 0, 0]));
+        if (!gunPivot.userData.boneAttached) { gunPivot.position.set(0.24, 1.02, 0.26); g.add(gunPivot); }
+      }
+      if (katana) {
+        katana.userData.boneAttached = Boolean(attachToBone(model, 'RightHand', katana, [0.02, 0.02, 0.06], [0.55, 0, -0.15]));
+        if (!katana.userData.boneAttached) { katana.position.set(0.32, 1.04, 0.30); g.add(katana); }
+        const badge = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.28), mat(0x9a261e, 0.78));
+        if (!attachToBone(model, 'Spine2', badge, [0, 0.06, 0.02], [0, 0, 0.52])) g.remove(badge);
+      }
+      if (role === 'mortar' && antennaMesh) {
+        if (!attachToBone(model, 'Spine2', antennaMesh, [0.12, 0.34, -0.18], [0, 0, 0])) g.remove(antennaMesh);
+      }
     } else {
       living = makeLiving(model, { rimColor: 0xffb388, rimInt: 0.42 });
     }
   } else {
     const uni = mat(spec.tint || 0x555c40, 1);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.1, 0.44), uni); body.position.y = 1.35; g.add(body);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6), mat(0xb89774, 1)); hd.position.y = 2.12; g.add(hd);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.82, 0.32), uni); body.position.y = 0.96; g.add(body);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), mat(0xb89774, 1)); hd.position.y = 1.54; g.add(hd);
   }
   if (spec.scale !== 1) g.scale.setScalar(spec.scale);
 
@@ -332,19 +362,19 @@ export function spawnTankette() {
   const wheels = [];
 
   const hull = hasGlb
-    ? new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.15, 2.2), S.HITBOX_MAT)
-    : box(3.4, 1.05, 2.15, armorMat, 0, 0.76, 0, g, { cast: true, receive: true });
-  if (hasGlb) { hull.position.set(0, 0.76, 0); g.add(hull); }
+    ? new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.0, 1.85), S.HITBOX_MAT)
+    : box(3.0, 0.92, 1.85, armorMat, 0, 0.68, 0, g, { cast: true, receive: true });
+  if (hasGlb) { hull.position.set(0, 0.68, 0); g.add(hull); }
 
   const trkL = hasGlb
-    ? new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 0.46), S.HITBOX_MAT)
-    : box(3.6, 0.46, 0.46, trackMat, 0, 0.25, -1.06, g, { cast: true });
+    ? new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.42, 0.40), S.HITBOX_MAT)
+    : box(3.1, 0.42, 0.40, trackMat, 0, 0.22, -0.88, g, { cast: true });
   const trkR = hasGlb
-    ? new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.48, 0.46), S.HITBOX_MAT)
-    : box(3.6, 0.46, 0.46, trackMat, 0, 0.25, 1.06, g, { cast: true });
+    ? new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.42, 0.40), S.HITBOX_MAT)
+    : box(3.1, 0.42, 0.40, trackMat, 0, 0.22, 0.88, g, { cast: true });
   if (hasGlb) {
-    trkL.position.set(0, 0.25, -1.06);
-    trkR.position.set(0, 0.25, 1.06);
+    trkL.position.set(0, 0.22, -0.88);
+    trkR.position.set(0, 0.22, 0.88);
     g.add(trkL, trkR);
   } else {
     // Sloped front glacis, driver casemate, side riveted armor skirts, exhaust pipe, twin headlights & tactical plate
@@ -389,41 +419,41 @@ export function spawnTankette() {
 
   // Rotating octagonal/cylindrical turret group with cupola, Type 91 MG and muzzle flash
   const turretPivot = new THREE.Group();
-  turretPivot.position.set(0.22, 1.56, 0);
+  turretPivot.position.set(0.18, 1.38, 0);
   g.add(turretPivot);
 
   const turret = hasGlb
-    ? new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.68, 1.3), S.HITBOX_MAT)
-    : new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.78, 0.66, 8), armorMat);
+    ? new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 1.10), S.HITBOX_MAT)
+    : new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, 0.56, 8), armorMat);
   turret.castShadow = !hasGlb;
   turretPivot.add(turret);
 
   let barrelMesh = null;
   if (!hasGlb) {
-    const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.22, 8), armorMat);
-    cupola.position.set(-0.1, 0.4, 0);
-    const hatchRim = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.03, 5, 10), darkIron);
+    const cupola = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.20, 8), armorMat);
+    cupola.position.set(-0.08, 0.36, 0);
+    const hatchRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 5, 10), darkIron);
     hatchRim.rotation.x = Math.PI / 2;
-    hatchRim.position.set(-0.1, 0.51, 0);
-    const mantlet = box(0.28, 0.26, 0.36, 0x353935, 0.72, 0.02, 0.1, turretPivot);
-    barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.06, 1.45, 8), mat(0x24282b, 0.45, 0.75));
-    barrelMesh.rotation.z = Math.PI / 2; barrelMesh.position.set(1.36, 0.04, 0.1);
+    hatchRim.position.set(-0.08, 0.46, 0);
+    const mantlet = box(0.24, 0.22, 0.32, 0x353935, 0.62, 0.02, 0.08, turretPivot);
+    barrelMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.052, 1.25, 8), mat(0x24282b, 0.45, 0.75));
+    barrelMesh.rotation.z = Math.PI / 2; barrelMesh.position.set(1.18, 0.04, 0.08);
     turretPivot.add(cupola, hatchRim, mantlet, barrelMesh);
   }
 
   const tflash = new THREE.Mesh(S.ENEMY_FLASH_GEO, S.ENEMY_FLASH_MAT);
-  tflash.rotation.z = -Math.PI / 2; tflash.position.set(2.15, 0.04, 0.1); tflash.visible = false;
+  tflash.rotation.z = -Math.PI / 2; tflash.position.set(1.85, 0.04, 0.08); tflash.visible = false;
   turretPivot.add(tflash);
 
   const visor = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.28, 0.72),
+    new THREE.BoxGeometry(0.18, 0.24, 0.62),
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.45, 0.62, 0.25) })
   );
-  visor.position.set(1.62, 1.14, -0.25);
+  visor.position.set(1.38, 1.02, -0.22);
   g.add(visor);
 
   if (hasGlb) {
-    const model = fitModel(S.ASSETS.tankette, 3.9, { bottom: true, rotY: Math.PI / 2 });
+    const model = fitModel(S.ASSETS.tankette, 3.35, { bottom: true, rotY: Math.PI / 2 });
     g.add(model);
   }
 
@@ -552,7 +582,7 @@ export function killEnemy(e, fromGrenade = false, opt = {}) {
   }
   if (opt.headshot) {
     if (e.userData.helmetMesh) e.userData.helmetMesh.visible = false;
-    spawnFlyingHelmet(e.position.clone().add(new THREE.Vector3(0, 2.25, 0)));
+    spawnFlyingHelmet(e.position.clone().add(new THREE.Vector3(0, 1.56, 0)));
     if (S.stats.headshots >= 5) unlockMedal('headshot5');
   }
   unlockMedal('first_blood');
@@ -698,7 +728,10 @@ export function updateEnemies(dt, t) {
     lookObj.rotation.y += dyaw * Math.min(1, dt * 5);
 
     const suppressedDuck = u.suppressT > 0 && u.role !== 'charger' && u.role !== 'officer';
-    if (u.model) u.model.scale.y = suppressedDuck ? 0.78 : (u.spec.scale || 1);
+    if (u.model) {
+      const baseSy = u.model.userData.baseScaleY || 1;
+      u.model.scale.y = baseSy * (suppressedDuck ? 0.78 : 1);
+    }
 
     const moving = d > u.stopDist && u.pauseT <= 0 && !suppressedDuck;
     if (moving) {
@@ -775,15 +808,15 @@ export function updateEnemies(dt, t) {
         run: isSprint ? 1 : 0
       });
     }
-    if (u.upperRig) {
+    if (u.upperRig && !u.animCtrl) {
       const stride = Math.sin((t + u.phase) * 9.0);
-      const bob = Math.abs(stride) * 0.055 * u.walk;
-      u.upperRig.position.y = (suppressedDuck ? 0.78 : 1.05) + bob;
+      const bob = Math.abs(stride) * 0.045 * u.walk;
+      u.upperRig.position.y = (suppressedDuck ? 0.58 : 0.78) + bob;
       u.upperRig.rotation.y = stride * 0.12 * u.walk + Math.sin(u.throwAnim * Math.PI) * 0.45;
       u.upperRig.rotation.x = (isSprint ? 0.15 : 0) - u.fireAnim * 0.34 - u.hitT * 0.48 + Math.sin(u.throwAnim * Math.PI) * 0.32;
       u.upperRig.rotation.z = Math.sin((t + u.phase) * 45) * u.hitT * 0.22;
     }
-    if (u.gunPivot) {
+    if (u.gunPivot && !u.gunPivot.userData.boneAttached) {
       const lunge = (u.role === 'charger' && d < 8) ? Math.max(0, Math.sin(t * 7 + u.phase)) * 0.24 : 0;
       u.gunPivot.position.z = (u.role === 'sniper' ? 0.28 : 0.34) - u.fireAnim * 0.22 + lunge;
       u.gunPivot.rotation.x = suppressedDuck ? 0.45 : (-u.aim * 0.12 - u.fireAnim * 0.28);
@@ -791,7 +824,7 @@ export function updateEnemies(dt, t) {
     if (u.antennaMesh) {
       u.antennaMesh.rotation.z = Math.sin(t * 7.5 + u.phase) * (0.04 + u.walk * 0.14);
     }
-    if (u.katana) {
+    if (u.katana && !u.katana.userData.boneAttached) {
       const slash = u.fireAnim > 0.01 ? Math.sin((1 - u.fireAnim / 0.35) * Math.PI) : 0;
       u.katana.rotation.x = (isSprint ? 0.25 : 0.85) + Math.sin(t * 9.0 + u.phase) * 0.08 - slash * 1.65;
       u.katana.rotation.z = -0.2 - slash * 0.85;
@@ -996,7 +1029,7 @@ export function updateEnemies(dt, t) {
     }
     if (tu.barrelRecoil > 0) tu.barrelRecoil = Math.max(0, tu.barrelRecoil - dt * 2.2);
     if (tu.chassisPitch > 0) tu.chassisPitch = Math.max(0, tu.chassisPitch - dt * 0.35);
-    if (tu.barrelMesh) tu.barrelMesh.position.x = 1.36 - tu.barrelRecoil;
+    if (tu.barrelMesh) tu.barrelMesh.position.x = 1.18 - tu.barrelRecoil;
     if (tu.turretPivot) tu.turretPivot.rotation.z = tu.chassisPitch;
     S.tankette.rotation.z = -tu.chassisPitch * 0.45;
   }

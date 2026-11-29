@@ -176,8 +176,8 @@ function spawnTargetMesh(spec) {
   } else if (spec.type === 'sabotage') {
     if (spec.id === 'sh_cannon') {
       if (S.ASSETS.cannon) {
-        g.add(fitModel(S.ASSETS.cannon, 2.5, { bottom: true, rotY: Math.PI / 2 }));
-        const hb = box(1.8, 1.3, 1.8, S.HITBOX_MAT, 0, 0.65, 0, g);
+        g.add(fitModel(S.ASSETS.cannon, 2.1, { bottom: true, rotY: Math.PI / 2 }));
+        const hb = box(1.5, 1.05, 1.5, S.HITBOX_MAT, 0, 0.52, 0, g);
         hitboxes.push(hb);
       } else {
         // Type 92 75mm Infantry/Mountain Gun (riveted armor shield, spoked wheels, split trails, breech)
@@ -366,7 +366,7 @@ export function startStoryMission(missionIdx) {
   const prevTheater = S.currentTheater;
   if (S.hooks.activateTheater) S.hooks.activateTheater(m.theater);
   if ((prevTheater !== m.theater || !S.alive || m.spawnStart) && m.spawnStart) {
-    S.player.pos.set(m.spawnStart[0], DECK_TOP + 1.7, m.spawnStart[1]);
+    S.player.pos.set(m.spawnStart[0], DECK_TOP + 1.64, m.spawnStart[1]);
     S.player.feetY = DECK_TOP; S.player.velY = 0; S.player.onGround = true;
     S.yaw = S.targetYaw = Math.PI / 2;
     S.pitch = S.targetPitch = -0.02;

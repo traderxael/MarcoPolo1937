@@ -224,34 +224,38 @@ def bind_with_fallback(mesh_obj, arm_obj, H):
 
 
 def assign_distance_weights(mesh_obj, arm_obj, vert_indices, H):
-    # Asegurar vertex groups para todos los huesos
+    # Asegurar vertex groups para todos los huesos con separación anatómica estricta
     vg_by_name = {vg.name: vg for vg in mesh_obj.vertex_groups}
     bones_info = []
     for bone in arm_obj.data.bones:
         vg = vg_by_name.get(bone.name) or mesh_obj.vertex_groups.new(name=bone.name)
         vg_by_name[bone.name] = vg
-        is_limb = any(k in bone.name for k in ("Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot"))
+        is_arm = any(k in bone.name for k in ("Shoulder", "Arm", "ForeArm", "Hand"))
+        is_leg = any(k in bone.name for k in ("UpLeg", "Leg", "Foot"))
         side = 1 if "Left" in bone.name else (-1 if "Right" in bone.name else 0)
-        bones_info.append((vg, bone.head_local.copy(), bone.tail_local.copy(), is_limb, side))
+        bones_info.append((vg, bone.head_local.copy(), bone.tail_local.copy(), is_arm, is_leg, side))
 
     verts = mesh_obj.data.vertices
     for idx in vert_indices:
         co = verts[idx].co
-        # Evitar cruzar brazo izquierdo/derecho o pierna izquierda/derecha
-        vx_side = 1 if co.x > 0.03 else (-1 if co.x < -0.03 else 0)
+        vx_side = 1 if co.x > 0.025 else (-1 if co.x < -0.025 else 0)
         dists = []
-        for vg, a, b, is_limb, side in bones_info:
+        for vg, a, b, is_arm, is_leg, side in bones_info:
             d = point_segment_dist(co, a, b)
             if side != 0 and vx_side != 0 and side != vx_side:
-                d += 1.2
-            if is_limb and abs(co.x) < 0.06 and co.z > H * 0.52:
-                d += 0.35
+                d += 2.0
+            # Proteger torso/faldón de ser jalados por huesos de brazos/manos
+            if is_arm and (co.z < H * 0.48 or abs(co.x) < H * 0.125):
+                d += 2.2
+            # Proteger tronco superior de huesos de piernas
+            if is_leg and co.z > H * 0.56:
+                d += 2.0
             dists.append((d, vg))
         dists.sort(key=lambda item: item[0])
         top = dists[:3]
         weights = []
         for d, vg in top:
-            w = 1.0 / ((max(0.015, d)) ** 3.2)
+            w = 1.0 / ((max(0.02, d)) ** 2.6)
             weights.append((vg, w))
         total = sum(w for _, w in weights) or 1.0
         for vg, w in weights:
@@ -268,25 +272,34 @@ def build_clip(arm_obj, name, frame_end, keyframe_fn):
 
     bpy.ops.object.mode_set(mode="POSE")
     p_bones = arm_obj.pose.bones
+    rest3_cache = {}
     for pb in p_bones:
         pb.rotation_mode = "XYZ"
+        rest3_cache[pb.name] = pb.bone.matrix_local.to_3x3()
 
     def reset_pose():
         for pb in p_bones:
             pb.location = Vector((0, 0, 0))
             pb.rotation_euler = Euler((0, 0, 0), "XYZ")
 
-    def rot(bone_name, rx=0.0, ry=0.0, rz=0.0):
+    def rot_world(bone_name, rx=0.0, ry=0.0, rz=0.0):
+        """Aplica rotación en ejes del mundo Blender (+X izq, -Y frente, +Z arriba)."""
         pb = p_bones.get(bone_name)
-        if pb:
-            pb.rotation_euler = Euler((rx, ry, rz), "XYZ")
+        if not pb:
+            return
+        rest3 = rest3_cache[bone_name]
+        delta_w = Euler((rx, ry, rz), "XYZ").to_matrix()
+        delta_l = rest3.inverted() @ delta_w @ rest3
+        pb.rotation_euler = delta_l.to_euler("XYZ")
 
-    def loc(bone_name, lx=0.0, ly=0.0, lz=0.0):
+    def loc_world(bone_name, lx=0.0, ly=0.0, lz=0.0):
         pb = p_bones.get(bone_name)
-        if pb:
-            pb.location = Vector((lx, ly, lz))
+        if not pb:
+            return
+        rest3 = rest3_cache[bone_name]
+        pb.location = rest3.inverted() @ Vector((lx, ly, lz))
 
-    keyframe_fn(p_bones, reset_pose, rot, loc, frame_end)
+    keyframe_fn(p_bones, reset_pose, rot_world, loc_world, frame_end)
 
     bpy.ops.object.mode_set(mode="OBJECT")
     track = arm_obj.animation_data.nla_tracks.new()
@@ -305,18 +318,23 @@ def key_all(p_bones, frame):
 
 
 def generate_all_combat_clips(arm_obj):
-    # 1. Idle (48f loop)
+    # En mundo Blender (+X izq, -Y frente, +Z arriba):
+    # Extremidades colgando (-Z): -rx balancea hacia el frente (-Y); +rx hacia atrás (+Y).
+    # Torso hacia arriba (+Z): +rx inclina hacia el frente (-Y); -rx hacia atrás (+Y).
+    # Brazo izq (+X) / der (-X): rz < 0 (izq) y rz > 0 (der) cierran hacia el frente (-Y).
+
+    # 1. Idle (48f loop suave respetando A-pose natural)
     def clip_idle(pb, reset, rot, loc, end):
         for f, ph in [(1, 0.0), (13, 0.5), (25, 1.0), (37, 0.5), (end, 0.0)]:
             reset()
-            loc("mixamorig:Hips", 0, 0, -0.015 * ph)
-            rot("mixamorig:Spine", 0.03 * ph, 0, 0.02 * (ph - 0.5))
-            rot("mixamorig:Spine2", -0.04 * ph, 0, 0)
-            rot("mixamorig:Head", 0.03 * ph, 0, 0.06 * (ph - 0.5))
-            rot("mixamorig:LeftArm", 0.15, 0, -0.58 - 0.03 * ph)
-            rot("mixamorig:RightArm", 0.15, 0, 0.58 + 0.03 * ph)
-            rot("mixamorig:LeftForeArm", 0.35, 0, 0)
-            rot("mixamorig:RightForeArm", 0.35, 0, 0)
+            loc("mixamorig:Hips", 0, 0, -0.012 * ph)
+            rot("mixamorig:Spine", 0.025 * ph, 0, 0.02 * (ph - 0.5))
+            rot("mixamorig:Spine2", -0.03 * ph, 0, 0)
+            rot("mixamorig:Head", 0.025 * ph, 0, 0.05 * (ph - 0.5))
+            rot("mixamorig:LeftArm", -0.08, 0, -0.10 - 0.02 * ph)
+            rot("mixamorig:RightArm", -0.12, 0, 0.14 + 0.02 * ph)
+            rot("mixamorig:LeftForeArm", -0.18, 0, -0.10)
+            rot("mixamorig:RightForeArm", -0.22, 0, 0.10)
             key_all(pb, f)
 
     # 2. Walk (32f loop)
@@ -324,19 +342,19 @@ def generate_all_combat_clips(arm_obj):
         samples = [(1, 0), (9, math.pi * 0.5), (17, math.pi), (25, math.pi * 1.5), (end, math.pi * 2)]
         for f, a in samples:
             s = math.sin(a)
-            bob = abs(math.cos(a)) * 0.035
+            bob = abs(math.cos(a)) * 0.03
             reset()
             loc("mixamorig:Hips", 0, 0, bob - 0.02)
-            rot("mixamorig:Spine", 0.08, 0, -s * 0.09)
-            rot("mixamorig:Spine2", 0.05, 0, -s * 0.08)
-            rot("mixamorig:LeftUpLeg", -s * 0.48, 0, 0)
-            rot("mixamorig:LeftLeg", max(0.05, s * 0.52), 0, 0)
-            rot("mixamorig:RightUpLeg", s * 0.48, 0, 0)
-            rot("mixamorig:RightLeg", max(0.05, -s * 0.52), 0, 0)
-            rot("mixamorig:LeftArm", s * 0.35 + 0.1, 0, -0.55)
-            rot("mixamorig:RightArm", -s * 0.35 + 0.1, 0, 0.55)
-            rot("mixamorig:LeftForeArm", 0.45, 0, 0)
-            rot("mixamorig:RightForeArm", 0.45, 0, 0)
+            rot("mixamorig:Spine", 0.06, 0, -s * 0.07)
+            rot("mixamorig:Spine2", 0.04, 0, s * 0.06)
+            rot("mixamorig:LeftUpLeg", -s * 0.42, 0, 0)
+            rot("mixamorig:LeftLeg", max(0.05, -s * 0.35 + 0.25), 0, 0)
+            rot("mixamorig:RightUpLeg", s * 0.42, 0, 0)
+            rot("mixamorig:RightLeg", max(0.05, s * 0.35 + 0.25), 0, 0)
+            rot("mixamorig:LeftArm", s * 0.26 - 0.08, 0, -0.12)
+            rot("mixamorig:RightArm", -s * 0.26 - 0.12, 0, 0.14)
+            rot("mixamorig:LeftForeArm", -0.24, 0, -0.10)
+            rot("mixamorig:RightForeArm", -0.28, 0, 0.10)
             key_all(pb, f)
 
     # 3. Run (20f loop)
@@ -344,91 +362,91 @@ def generate_all_combat_clips(arm_obj):
         samples = [(1, 0), (6, math.pi * 0.5), (11, math.pi), (16, math.pi * 1.5), (end, math.pi * 2)]
         for f, a in samples:
             s = math.sin(a)
-            bob = abs(math.cos(a)) * 0.065
+            bob = abs(math.cos(a)) * 0.055
             reset()
-            loc("mixamorig:Hips", 0, 0, bob - 0.05)
-            rot("mixamorig:Spine", 0.22, 0, -s * 0.14)
-            rot("mixamorig:Spine2", 0.12, 0, -s * 0.12)
-            rot("mixamorig:Head", -0.18, 0, 0)
-            rot("mixamorig:LeftUpLeg", -s * 0.78, 0, 0)
-            rot("mixamorig:LeftLeg", max(0.12, s * 0.92 + 0.25), 0, 0)
-            rot("mixamorig:RightUpLeg", s * 0.78, 0, 0)
-            rot("mixamorig:RightLeg", max(0.12, -s * 0.92 + 0.25), 0, 0)
-            rot("mixamorig:LeftArm", s * 0.65 + 0.2, 0, -0.45)
-            rot("mixamorig:RightArm", -s * 0.65 + 0.2, 0, 0.45)
-            rot("mixamorig:LeftForeArm", 0.95, 0, 0)
-            rot("mixamorig:RightForeArm", 0.95, 0, 0)
+            loc("mixamorig:Hips", 0, 0, bob - 0.045)
+            rot("mixamorig:Spine", 0.16, 0, -s * 0.10)
+            rot("mixamorig:Spine2", 0.10, 0, s * 0.09)
+            rot("mixamorig:Head", -0.12, 0, 0)
+            rot("mixamorig:LeftUpLeg", -s * 0.64, 0, 0)
+            rot("mixamorig:LeftLeg", max(0.10, -s * 0.48 + 0.42), 0, 0)
+            rot("mixamorig:RightUpLeg", s * 0.64, 0, 0)
+            rot("mixamorig:RightLeg", max(0.10, s * 0.48 + 0.42), 0, 0)
+            rot("mixamorig:LeftArm", s * 0.45 - 0.14, 0, -0.18)
+            rot("mixamorig:RightArm", -s * 0.45 - 0.16, 0, 0.18)
+            rot("mixamorig:LeftForeArm", -0.48, 0, -0.14)
+            rot("mixamorig:RightForeArm", -0.48, 0, 0.14)
             key_all(pb, f)
 
-    # 4. Aim (24f loop)
+    # 4. Aim (24f loop: brazos al frente sujetando arma)
     def clip_aim(pb, reset, rot, loc, end):
         for f, b in [(1, 0.0), (13, 1.0), (end, 0.0)]:
             reset()
-            loc("mixamorig:Hips", 0, 0, -0.05)
-            rot("mixamorig:Spine", 0.08, 0, -0.16)
-            rot("mixamorig:Spine2", 0.06 + 0.02 * b, 0, 0.12)
-            rot("mixamorig:Head", -0.08, 0, 0.04)
-            rot("mixamorig:LeftUpLeg", -0.14, 0, 0)
-            rot("mixamorig:LeftLeg", 0.18, 0, 0)
-            rot("mixamorig:RightUpLeg", 0.12, 0, 0)
-            rot("mixamorig:LeftArm", 0.85, 0.15, -0.32)
-            rot("mixamorig:LeftForeArm", 0.65, 0, 0)
-            rot("mixamorig:RightArm", 0.92, -0.22, 0.28)
-            rot("mixamorig:RightForeArm", 0.78, 0, 0)
+            loc("mixamorig:Hips", 0, 0, -0.04)
+            rot("mixamorig:Spine", 0.06, 0, -0.12)
+            rot("mixamorig:Spine2", 0.04 + 0.02 * b, 0, 0.08)
+            rot("mixamorig:Head", -0.05, 0, 0.04)
+            rot("mixamorig:LeftUpLeg", -0.12, 0, 0)
+            rot("mixamorig:LeftLeg", 0.16, 0, 0)
+            rot("mixamorig:RightUpLeg", 0.10, 0, 0)
+            rot("mixamorig:LeftArm", -0.58, 0, -0.34)
+            rot("mixamorig:LeftForeArm", -0.35, 0, -0.25)
+            rot("mixamorig:RightArm", -0.66, 0, 0.28)
+            rot("mixamorig:RightForeArm", -0.42, 0, 0.20)
             key_all(pb, f)
 
-    # 5. Fire (12f recoil)
+    # 5. Fire (12f retroceso limpio)
     def clip_fire(pb, reset, rot, loc, end):
         for f, kick in [(1, 0.0), (3, 1.0), (7, 0.35), (end, 0.0)]:
             reset()
-            loc("mixamorig:Hips", 0, 0, -0.05)
-            rot("mixamorig:Spine", 0.08 - kick * 0.14, 0, -0.16)
-            rot("mixamorig:Spine2", 0.06 - kick * 0.18, 0, 0.12)
-            rot("mixamorig:Head", -0.08 - kick * 0.12, 0, 0)
-            rot("mixamorig:LeftArm", 0.85 + kick * 0.18, 0.15, -0.32)
-            rot("mixamorig:LeftForeArm", 0.65, 0, 0)
-            rot("mixamorig:RightArm", 0.92 + kick * 0.22, -0.22, 0.28)
-            rot("mixamorig:RightForeArm", 0.78, 0, 0)
+            loc("mixamorig:Hips", 0, 0, -0.04)
+            rot("mixamorig:Spine", 0.06 - kick * 0.10, 0, -0.12)
+            rot("mixamorig:Spine2", 0.04 - kick * 0.14, 0, 0.08)
+            rot("mixamorig:Head", -0.05 - kick * 0.08, 0, 0)
+            rot("mixamorig:LeftArm", -0.58 - kick * 0.14, 0, -0.34)
+            rot("mixamorig:LeftForeArm", -0.35, 0, -0.25)
+            rot("mixamorig:RightArm", -0.66 - kick * 0.16, 0, 0.28)
+            rot("mixamorig:RightForeArm", -0.42, 0, 0.20)
             key_all(pb, f)
 
     # 6. Reload (36f)
     def clip_reload(pb, reset, rot, loc, end):
         for f, t in [(1, 0.0), (12, 1.0), (24, 1.0), (end, 0.0)]:
             reset()
-            loc("mixamorig:Hips", 0, 0, -0.04)
-            rot("mixamorig:Spine", 0.10 * t, 0, -0.10)
-            rot("mixamorig:Head", 0.14 * t, 0, -0.08 * t)
-            rot("mixamorig:LeftArm", 0.80, 0.15, -0.30)
-            rot("mixamorig:LeftForeArm", 0.75, 0, 0)
-            rot("mixamorig:RightArm", 0.92 - 0.72 * t, -0.15 * t, 0.28 + 0.18 * t)
-            rot("mixamorig:RightForeArm", 0.75 + 0.55 * t, 0, 0)
+            loc("mixamorig:Hips", 0, 0, -0.03)
+            rot("mixamorig:Spine", 0.08 * t, 0, -0.08)
+            rot("mixamorig:Head", 0.12 * t, 0, -0.06 * t)
+            rot("mixamorig:LeftArm", -0.52, 0, -0.32)
+            rot("mixamorig:LeftForeArm", -0.35, 0, -0.20)
+            rot("mixamorig:RightArm", -0.66 + 0.48 * t, 0, 0.28 - 0.12 * t)
+            rot("mixamorig:RightForeArm", -0.40 - 0.25 * t, 0, 0.15)
             key_all(pb, f)
 
-    # 7. Hit (14f flinch)
+    # 7. Hit (14f retroceso de impacto)
     def clip_hit(pb, reset, rot, loc, end):
         for f, fl in [(1, 0.0), (4, 1.0), (9, 0.4), (end, 0.0)]:
             reset()
-            rot("mixamorig:Spine", -0.30 * fl, 0, 0.18 * fl)
-            rot("mixamorig:Spine2", -0.26 * fl, 0, -0.15 * fl)
-            rot("mixamorig:Head", -0.35 * fl, 0, 0.22 * fl)
-            rot("mixamorig:LeftArm", 0.25 * fl, 0, -0.58 - 0.3 * fl)
-            rot("mixamorig:RightArm", 0.25 * fl, 0, 0.58 + 0.3 * fl)
+            rot("mixamorig:Spine", -0.22 * fl, 0, 0.12 * fl)
+            rot("mixamorig:Spine2", -0.20 * fl, 0, -0.10 * fl)
+            rot("mixamorig:Head", -0.24 * fl, 0, 0.15 * fl)
+            rot("mixamorig:LeftArm", -0.08 - 0.18 * fl, 0, -0.12)
+            rot("mixamorig:RightArm", -0.12 - 0.18 * fl, 0, 0.14)
             key_all(pb, f)
 
-    # 8. Death (28f fall)
+    # 8. Death (28f desplome al suelo)
     def clip_death(pb, reset, rot, loc, end):
         for f, p in [(1, 0.0), (8, 0.35), (17, 0.78), (end, 1.0)]:
             reset()
-            loc("mixamorig:Hips", 0, 0.15 * p, -0.82 * p)
-            rot("mixamorig:Hips", 1.38 * p, 0.18 * p, 0.25 * p)
-            rot("mixamorig:Spine", 0.25 * p, 0, 0)
-            rot("mixamorig:Head", -0.20 * p, 0, 0.25 * p)
-            rot("mixamorig:LeftUpLeg", -0.45 * p, 0, 0.15 * p)
-            rot("mixamorig:LeftLeg", 0.65 * p, 0, 0)
-            rot("mixamorig:RightUpLeg", -0.25 * p, 0, -0.15 * p)
-            rot("mixamorig:RightLeg", 0.35 * p, 0, 0)
-            rot("mixamorig:LeftArm", 0.45 * p, 0, -0.50 - 0.55 * p)
-            rot("mixamorig:RightArm", 0.35 * p, 0, 0.50 + 0.55 * p)
+            loc("mixamorig:Hips", 0, -0.18 * p, -0.78 * p)
+            rot("mixamorig:Hips", 1.32 * p, 0.15 * p, 0.20 * p)
+            rot("mixamorig:Spine", 0.22 * p, 0, 0)
+            rot("mixamorig:Head", -0.18 * p, 0, 0.20 * p)
+            rot("mixamorig:LeftUpLeg", -0.40 * p, 0, 0.10 * p)
+            rot("mixamorig:LeftLeg", 0.55 * p, 0, 0)
+            rot("mixamorig:RightUpLeg", -0.25 * p, 0, -0.10 * p)
+            rot("mixamorig:RightLeg", 0.30 * p, 0, 0)
+            rot("mixamorig:LeftArm", -0.35 * p, 0, -0.25)
+            rot("mixamorig:RightArm", -0.30 * p, 0, 0.25)
             key_all(pb, f)
 
     for cname, fend, fn in [
@@ -468,7 +486,7 @@ def main():
         export_nla_strips=True,
         export_skins=True,
         export_image_format="WEBP",
-        export_image_quality=80,
+        export_image_quality=72,
         export_materials="EXPORT",
     )
     print(f"[autorig] Exportado exitosamente: {args.output}")

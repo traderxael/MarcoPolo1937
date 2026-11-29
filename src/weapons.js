@@ -8,7 +8,7 @@ import {
   playSupply, tone
 } from './audio.js';
 import { spawnCrater, spawnFireParticle, spawnMuzzleSmoke, spawnPooledCasing, spawnPooledImpact, spawnPooledTracer } from './pools.js';
-import { createAnimController, hasRiggedAnimations } from './anim.js';
+import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
 import { spawnDebrisBurst } from './physics.js';
 import { addChinese29thGear } from './squad.js';
 
@@ -156,12 +156,12 @@ function buildProceduralPlayerFallback() {
   const legM = mat(0x565e45, 0.95);
   const skin = mat(0xb89572, 0.85);
   const dark = mat(0x2d2b26, 0.8);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.92, 0.38), uni); body.position.y = 1.28; body.castShadow = true; g.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 8, 6), skin); head.position.y = 1.98; head.castShadow = true; g.add(head);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.23, 0.14, 8), uni); cap.position.y = 2.12; g.add(cap);
-  const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.82, 0.24), legM); lLeg.position.set(-0.17, 0.41, 0); g.add(lLeg);
-  const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.82, 0.24), legM); rLeg.position.set(0.17, 0.41, 0); g.add(rLeg);
-  const rifleB = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 0.96), dark); rifleB.position.set(0.24, 1.32, 0.44); g.add(rifleB);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.74, 0.30), uni); body.position.y = 0.98; body.castShadow = true; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), skin); head.position.y = 1.52; head.castShadow = true; g.add(head);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.18, 0.11, 8), uni); cap.position.y = 1.64; g.add(cap);
+  const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.20), legM); lLeg.position.set(-0.14, 0.32, 0); g.add(lLeg);
+  const rLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.64, 0.20), legM); rLeg.position.set(0.14, 0.32, 0); g.add(rLeg);
+  const rifleB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.76), dark); rifleB.position.set(0.20, 1.02, 0.36); g.add(rifleB);
   return g;
 }
 
@@ -174,17 +174,17 @@ export function buildPlayerAvatar() {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.55), transparent: true, opacity: 0.9, depthWrite: false })
   );
   avatarFlash.rotation.x = Math.PI / 2;
-  avatarFlash.position.set(0.24, 1.38, 0.92);
+  avatarFlash.position.set(0.20, 1.18, 0.72);
   avatarFlash.visible = false;
   av.add(avatarFlash);
 
   const avatarSword = new THREE.Group();
-  const avGuard = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.08), mat(0x2c3033, 0.5, 0.6));
-  avGuard.position.set(0, 0.04, 0);
-  const avBlade = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.92, 0.024), mat(0x9aa4ab, 0.35, 0.75));
-  avBlade.position.set(0, 0.50, 0);
+  const avGuard = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.032, 0.065), mat(0x2c3033, 0.5, 0.6));
+  avGuard.position.set(0, 0.03, 0);
+  const avBlade = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.74, 0.020), mat(0x9aa4ab, 0.35, 0.75));
+  avBlade.position.set(0, 0.40, 0);
   avatarSword.add(avGuard, avBlade);
-  avatarSword.position.set(-0.44, 1.30, 0.34);
+  avatarSword.position.set(-0.34, 1.02, 0.28);
   avatarSword.rotation.set(0.32, 0.12, 0.32);
   avatarSword.visible = false;
   av.add(avatarSword);
@@ -202,28 +202,46 @@ export function setupPlayerAvatarMesh() {
   S.playerAvatarBody.clear();
   if (S.playerLiving) { S.playerLiving.dispose(); S.playerLiving = null; }
   if (S.playerAnimCtrl) { S.playerAnimCtrl.dispose(); S.playerAnimCtrl = null; }
+  let chRigged = false, playerMesh = null;
   if (S.ASSETS.chinese) {
-    const chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
-    const s = fitModel(S.ASSETS.chinese, 2.4, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
-    S.playerAvatarBody.add(s);
+    chRigged = hasRiggedAnimations(S.ASSETS.chinese, S.ASSET_ANIMS.chinese);
+    playerMesh = fitModel(S.ASSETS.chinese, 1.78, { bottom: true, rotY: chRigged ? 0 : -0.38, tint: 0x8c9274, noCastShadow: true, clothMicroNormal: true });
+    S.playerAvatarBody.add(playerMesh);
     const sp = new THREE.Mesh(S.SHADOW_PROXY_GEO, S.SHADOW_PROXY_MAT);
-    sp.position.y = 1.1; sp.castShadow = true;
+    sp.position.y = 0.82; sp.castShadow = true;
     S.playerAvatarBody.add(sp);
     if (chRigged) {
-      S.playerAnimCtrl = createAnimController(s, S.ASSET_ANIMS.chinese);
+      S.playerAnimCtrl = createAnimController(playerMesh, S.ASSET_ANIMS.chinese);
     } else {
-      S.playerLiving = makeLiving(s, { rimColor: 0x9ed2ff, rimInt: 0.34 });
+      S.playerLiving = makeLiving(playerMesh, { rimColor: 0x9ed2ff, rimInt: 0.34 });
     }
   } else {
     S.playerAvatarBody.add(buildProceduralPlayerFallback());
   }
   S.playerGearRig = new THREE.Group();
-  S.playerGearRig.position.y = 1.05;
+  S.playerGearRig.position.y = 0.80;
   const pOff = new THREE.Group();
-  pOff.position.y = -1.05;
+  pOff.position.y = -1.06;
+  if (!chRigged) {
+    S.playerGearRig.scale.setScalar(0.74);
+    addChinese29thGear(pOff);
+  } else if (playerMesh) {
+    const pRifle = new THREE.Group();
+    pRifle.scale.setScalar(0.76);
+    const rStk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.11, 0.68), mat(0x5c3c22, 0.85));
+    const rBbl = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, 0.85, 6), mat(0x282b2e, 0.45, 0.78));
+    rBbl.rotation.x = Math.PI / 2; rBbl.position.set(0, 0.03, 0.38);
+    pRifle.add(rStk, rBbl);
+    if (!attachToBone(playerMesh, 'RightHand', pRifle, [0, -0.04, 0.14], [0.06, 0, 0])) {
+      S.playerAvatarBody.remove(pRifle);
+    }
+    const pRib = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.24, 0.012), mat(0xc9261d, 0.72));
+    if (attachToBone(playerMesh, 'Spine2', pRib, [0.06, 0.04, -0.19], [0, 0, -0.35])) {
+      pOff.userData.ribbonMesh = pRib;
+    }
+  }
   S.playerGearRig.add(pOff);
   S.playerAvatarBody.add(S.playerGearRig);
-  addChinese29thGear(pOff);
   S.playerGearOff = pOff;
 }
 
