@@ -297,6 +297,29 @@ export function playStreakSound(count) {
   });
 }
 
+export function playHeartbeat() {
+  if (!actx || S.muted || S.sfxVol <= 0.01) return;
+  tone(62, 0.12, 0.14, 'sine', 42);
+  setTimeout(() => tone(54, 0.14, 0.11, 'sine', 36), 190);
+}
+
+export function playBayonetThrust() {
+  noiseBurst(0.11, 0.24, 1550);
+  tone(380, 0.09, 0.15, 'triangle', 740);
+}
+
+export function playGrenadeThrowback() {
+  noiseBurst(0.08, 0.20, 1150);
+  tone(310, 0.10, 0.17, 'triangle', 660);
+}
+
+export function playReviveAlly() {
+  playBandageSound();
+  [440, 587.33, 783.99].forEach((f, idx) => {
+    setTimeout(() => tone(f, 0.16, 0.14, 'triangle'), idx * 75);
+  });
+}
+
 export function toggleMute() {
   S.muted = !S.muted;
   syncAmbientVolume();

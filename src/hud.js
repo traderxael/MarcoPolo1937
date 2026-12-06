@@ -8,6 +8,7 @@ import { setMixedLanguageText } from './lang.js';
 
 const damageNumbers = [];
 const _dmgProjVec = new THREE.Vector3();
+const _grenProjVec = new THREE.Vector3();
 let currentCrosshairGap = 10;
 let _lastChGapStr = '';
 let _lastLockHint = null;
@@ -194,6 +195,30 @@ export function updateDamageNumbers(dt) {
   }
 }
 
+export function updateGrenadeIndicator() {
+  const ptr = $('grenadePtr');
+  if (!ptr) return;
+  if (!S.alive || S.paused || S.cinematic || S.shopOpen || S.tacticalBrief || S.inventoryOpen || !S.camera || !S.enemyGrenades.length) {
+    ptr.style.opacity = '0';
+    return;
+  }
+  let near = null, nearD = 12.0;
+  for (const g of S.enemyGrenades) {
+    if (!g) continue;
+    const d = g.mesh.position.distanceTo(S.player.pos);
+    if (d < nearD) { nearD = d; near = g; }
+  }
+  if (!near) { ptr.style.opacity = '0'; return; }
+  _grenProjVec.copy(near.mesh.position).add(new THREE.Vector3(0, 0.35, 0)).project(S.camera);
+  if (_grenProjVec.z > 1) { _grenProjVec.x = -_grenProjVec.x; _grenProjVec.y = -_grenProjVec.y; }
+  const w = window.innerWidth, h = window.innerHeight;
+  const px = Math.max(68, Math.min(w - 68, (_grenProjVec.x * 0.5 + 0.5) * w));
+  const py = Math.max(76, Math.min(h - 115, (-_grenProjVec.y * 0.5 + 0.5) * h));
+  ptr.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -50%)`;
+  ptr.style.opacity = '1';
+  ptr.textContent = nearD < 4.2 ? `● [E] DEVOLVER · ${nearD.toFixed(1)}m` : `● GRANADA · ${nearD.toFixed(1)}m`;
+}
+
 export function clearDamageNumbers() {
   damageNumbers.length = 0;
   const layer = $('damageNumbers');
@@ -342,16 +367,34 @@ export function registerPlayerKill() {
   S.streakCount = (S.streakTimer > 0) ? S.streakCount + 1 : 1;
   S.streakTimer = 6.0;
   if (S.streakCount < 2) return;
-  let zh = '双杀', es = '¡DOBLE BAJA!', bonus = 50;
-  if (S.streakCount === 3) { zh = '三杀'; es = '¡TRIPLE BAJA!'; bonus = 100; }
-  else if (S.streakCount >= 4) {
+  let zh = '双杀', es = '¡DOBLE BAJA!', bonus = 50, rewardTxt = '';
+  if (S.streakCount === 3) {
+    zh = '三杀'; es = '¡TRIPLE BAJA!'; bonus = 100;
+    S.player.armor = Math.min(50, S.player.armor + 15);
+    S.grenades = Math.min(4, S.grenades + 1);
+    rewardTxt = ' · +15 BLINDAJE · +1 GRANADA';
+  } else if (S.streakCount === 5) {
+    zh = '五杀 · 战地支援'; es = '¡RACHA x5!'; bonus = 220;
+    S.mortarStrikes = Math.min(3, S.mortarStrikes + 1);
+    S.flareLife = Math.max(S.flareLife || 0, 14.0);
+    if (S.flareObj && !S.flareObj.visible) {
+      S.flareObj.visible = true;
+      S.flareObj.position.set(S.player.pos.x - 16, 25, S.player.pos.z * 0.5);
+    }
+    rewardTxt = ' · +1 MORTERO [B] · BENGALA ACTIVA';
+  } else if (S.streakCount >= 8 && S.streakCount % 4 === 0) {
+    zh = `连杀 x${S.streakCount}`; es = '¡BARRERA DE ARTILLERÍA!'; bonus = 300;
+    if (S.hooks.triggerStreakBarrage) S.hooks.triggerStreakBarrage();
+    rewardTxt = ' · SALVA ALIADA AUTOMÁTICA';
+  } else if (S.streakCount >= 4) {
     zh = S.streakCount === 4 ? '四杀' : `连杀 x${S.streakCount}`;
     es = '¡IMPARABLE!';
     bonus = Math.min(300, 150 + (S.streakCount - 4) * 50);
   }
   addScore(bonus);
   playStreakSound(S.streakCount);
-  showStreakBanner(`${zh} · ${es}`, `RACHA DE ${S.streakCount} ELIMINACIONES · +${bonus} PTS`);
+  if (S.hooks.updateHUD) S.hooks.updateHUD();
+  showStreakBanner(`${zh} · ${es}`, `RACHA DE ${S.streakCount} ELIMINACIONES · +${bonus} PTS${rewardTxt}`);
 }
 
 export function updateKillfeedAndStreak(dt) {
@@ -433,6 +476,7 @@ export function drawRadar() {
   const cvs = $('radar');
   if (!cvs) return;
   const ctx = cvs.getContext('2d');
+  if (!ctx) return;
   const W = cvs.width, H = cvs.height;
   ctx.clearRect(0, 0, W, H);
 
@@ -483,25 +527,29 @@ export function drawRadar() {
     ctx.fillRect(toX(st.x) - 3, toY(st.z) - 3, 6, 6);
   }
 
-  // Enemy mortar warning rings
+  // Enemy mortar warning rings & live enemy grenades
   for (const m of S.enemyMortars) {
     ctx.strokeStyle = '#ff3b24'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.arc(toX(m.x), toY(m.z), 4.5, 0, Math.PI * 2); ctx.stroke();
+  }
+  for (const g of S.enemyGrenades) {
+    ctx.fillStyle = '#ff3b24';
+    ctx.beginPath(); ctx.arc(toX(g.mesh.position.x), toY(g.mesh.position.z), 2.2, 0, Math.PI * 2); ctx.fill();
   }
 
   // Allies
   for (const d of S.defenders) {
     if (d.fallen) continue;
-    ctx.fillStyle = '#6fc97a';
-    ctx.beginPath(); ctx.arc(toX(d.s.position.x), toY(d.s.position.z), 2.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = d.downed ? '#ff6248' : '#6fc97a';
+    ctx.beginPath(); ctx.arc(toX(d.s.position.x), toY(d.s.position.z), d.downed ? 2.8 : 2.3, 0, Math.PI * 2); ctx.fill();
   }
 
   // Enemies
   for (const e of S.enemies) {
     if (e.userData.dead) continue;
     const r = e.userData.role;
-    ctx.fillStyle = r === 'officer' ? '#ffd24d' : (r === 'charger' ? '#ff8833' : (r === 'sniper' ? '#cc66ff' : (r === 'mortar' ? '#55b2ff' : '#e04538')));
-    ctx.beginPath(); ctx.arc(toX(e.position.x), toY(e.position.z), (r === 'officer' || r === 'mortar') ? 2.8 : 2.1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = r === 'officer' ? '#ffd24d' : (r === 'machinegunner' ? '#ff4f8b' : (r === 'charger' ? '#ff8833' : (r === 'sniper' ? '#cc66ff' : (r === 'mortar' ? '#55b2ff' : '#e04538'))));
+    ctx.beginPath(); ctx.arc(toX(e.position.x), toY(e.position.z), (r === 'officer' || r === 'mortar' || r === 'machinegunner') ? 2.8 : 2.1, 0, Math.PI * 2); ctx.fill();
   }
   if (S.tankette && !S.tankette.userData.dead) {
     ctx.fillStyle = '#ff3b24';
@@ -600,6 +648,7 @@ export function renderStats(containerId) {
 export function renderChinaCampaignMap(canvas, chapterIdx = 4, animT = 0) {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
 
@@ -700,6 +749,7 @@ export function renderTacticalMap(canvas, chapterIdx = 0, animT = 0) {
     return;
   }
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
 
@@ -996,6 +1046,8 @@ export function initTouchControls() {
   tap('tInvBtn', () => { if (S.hooks.toggleInventory) S.hooks.toggleInventory(); });
   $('tPauseBtn')?.addEventListener('click', () => { if (S.hooks.pauseGame) S.hooks.pauseGame(); });
   tap('tUseBtn', () => {
+    if (S.hooks.tryThrowbackEnemyGrenade && S.hooks.tryThrowbackEnemyGrenade()) return;
+    if (S.hooks.tryReviveSquadmate && S.hooks.tryReviveSquadmate()) return;
     if (S.hooks.tryStoryInteract && S.hooks.tryStoryInteract()) return;
     if (S.mgMounted || Math.hypot(S.player.pos.x - S.mgPos.x, S.player.pos.z - S.mgPos.z) < 3.2) {
       if (S.hooks.toggleMountMG) S.hooks.toggleMountMG();

@@ -186,6 +186,8 @@ export function maybeDropEnemyLoot(pos, role) {
   const r = Math.random();
   if (role === 'officer') {
     itemId = r < 0.72 ? 'intel_doc' : 'plate';
+  } else if (role === 'machinegunner') {
+    if (r < 0.65) itemId = Math.random() < 0.55 ? 'ammo_pouch' : 'plate';
   } else if (role === 'grenadier' || role === 'mortar') {
     if (r < 0.55) {
       const pool = ['ammo_pouch', 'flare_kit', 'ration'];

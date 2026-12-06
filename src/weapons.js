@@ -3,7 +3,7 @@ import { DECK_TOP, DIFFS, WEAPONS, getChineseUnitForTheater } from './config.js'
 import { $, S, addScore, unlockMedal } from './state.js';
 import { box, damageSandbagCluster, fitModel, makeLiving, mat } from './world.js';
 import {
-  noiseBurst, playBandageSound, playCasingClink, playDryFire, playExplosion, playGunshot, playHit, playHurt,
+  noiseBurst, playBandageSound, playBayonetThrust, playCasingClink, playDryFire, playExplosion, playGunshot, playHit, playHurt,
   playMolotovShatter, playMortarWhistle, playParryClang, playReload, playReloadStage, playShatter,
   playSupply, tone
 } from './audio.js';
@@ -488,6 +488,62 @@ export function triggerParryOrHeavy() {
   return true;
 }
 
+export function triggerQuickBayonet() {
+  if (!S.alive || S.paused || S.cinematic || S.mgMounted) return false;
+  if (S.current === 'sword') return triggerParryOrHeavy();
+  if (S.bayonetCd > 0) return false;
+  S.bayonetLunge = 1.0;
+  S.bayonetCd = 0.52;
+  S.parryTimer = Math.max(S.parryTimer, 0.34);
+  S.aiming = false;
+  playBayonetThrust();
+  if (S.playerAnimCtrl && S.playerAvatar?.visible) S.playerAnimCtrl.playOnce('fire', 0.04, 0.32);
+
+  const camDir = new THREE.Vector3(0, 0, -1).applyQuaternion(S.camera.quaternion).normalize();
+  const baseDmg = S.current === 'rifle' ? 125 : 90;
+  const weaponLabel = S.current === 'rifle' ? 'Bayoneta Calada' : 'Culatazo';
+
+  let bestEnemy = null;
+  let bestDist = 3.25;
+  for (const e of S.enemies) {
+    if (e.userData.dead) continue;
+    const toE = new THREE.Vector3().subVectors(e.position.clone().add(new THREE.Vector3(0, 1.1, 0)), S.player.pos);
+    const d = toE.length();
+    if (d < bestDist && toE.normalize().dot(camDir) > 0.35) {
+      bestDist = d;
+      bestEnemy = e;
+    }
+  }
+
+  if (bestEnemy) {
+    bestEnemy.userData.hp -= baseDmg;
+    bestEnemy.userData.hitT = 0.45;
+    bestEnemy.userData.suppressT = Math.max(bestEnemy.userData.suppressT || 0, 1.0);
+    const hitPt = bestEnemy.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+    if (S.hooks.flashHitmarker) S.hooks.flashHitmarker(true);
+    playHit(true);
+    spawnPooledImpact(hitPt, 0xb82b22, 5);
+    if (S.hooks.spawnDamageNumber) S.hooks.spawnDamageNumber(hitPt, baseDmg, 'crit');
+    if (bestEnemy.userData.hp <= 0 && S.hooks.killEnemy) {
+      S.hooks.killEnemy(bestEnemy, false, { weapon: weaponLabel, headshot: false });
+      unlockMedal('bayonet_charge');
+    }
+    if (S.hooks.updateHUD) S.hooks.updateHUD();
+    return true;
+  }
+
+  S.raycaster.setFromCamera(new THREE.Vector2(0, 0), S.camera);
+  S.raycaster.far = 3.2;
+  const obs = S.raycaster.intersectObjects(S.worldColliders, false).filter(h => h.object.visible !== false);
+  if (obs.length) {
+    const oh = obs[0];
+    if (oh.object.userData.explosiveBarrel) detonateBarrel(oh.object.userData.explosiveBarrel);
+    else if (oh.object.userData.sandbagCluster) damageSandbagCluster(oh.object.userData.sandbagCluster, 55, oh.point);
+    else spawnPooledImpact(oh.point, 0xc8b896, 3);
+  }
+  return true;
+}
+
 export function throwGrenade() {
   if (!S.alive || S.paused || S.cinematic) return;
   if (S.grenades <= 0) { if (S.hooks.showMsg) S.hooks.showMsg('SIN GRANADAS · RECOGE SUMINISTROS [E]', 1.1); playDryFire(); return; }
@@ -507,8 +563,9 @@ export function throwGrenade() {
   if (S.hooks.updateHUD) S.hooks.updateHUD();
 }
 
-export function detonateGrenade(p) {
+export function detonateGrenade(p, isReturned = false) {
   spawnArtilleryBlast(p.x, DECK_TOP, p.z);
+  const gWeapon = isReturned ? 'Granada Devuelta' : 'Granada Tipo 24';
   for (const e of S.enemies) {
     if (e.userData.dead) continue;
     const d = e.position.distanceTo(p);
@@ -519,8 +576,8 @@ export function detonateGrenade(p) {
       if (S.hooks.flashHitmarker) S.hooks.flashHitmarker(true);
       if (S.hooks.spawnDamageNumber) S.hooks.spawnDamageNumber(e.position.clone().add(new THREE.Vector3(0, 1.8, 0)), dmg, 'blast');
       if (e.userData.hp <= 0 && S.hooks.killEnemy) {
-        S.hooks.killEnemy(e, true, { weapon: 'Granada Tipo 24' });
-        addScore(40);
+        S.hooks.killEnemy(e, true, { weapon: gWeapon });
+        addScore(isReturned ? 80 : 40);
       }
     }
   }
@@ -533,12 +590,12 @@ export function detonateGrenade(p) {
   if (S.tankette && !S.tankette.userData.dead) {
     const dt = S.tankette.position.distanceTo(p);
     if (dt < 7.5 && S.hooks.damageTankette) {
-      S.hooks.damageTankette(165, true, S.tankette.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 'Granada Tipo 24', 'blast', 'tracks');
+      S.hooks.damageTankette(165, true, S.tankette.position.clone().add(new THREE.Vector3(0, 1.8, 0)), gWeapon, 'blast', 'tracks');
     }
   }
   for (const st of S.storyTargets) {
     if (st.type === 'mg_nest' && !st.destroyed && Math.hypot(st.x - p.x, st.z - p.z) < 7.5 && S.hooks.damageStoryTarget) {
-      S.hooks.damageStoryTarget(st, 140, new THREE.Vector3(st.x, DECK_TOP + 1.1, st.z), 'Granada Tipo 24');
+      S.hooks.damageStoryTarget(st, 140, new THREE.Vector3(st.x, DECK_TOP + 1.1, st.z), gWeapon);
     }
   }
   if (S.hooks.updateHUD) S.hooks.updateHUD();
@@ -619,6 +676,27 @@ export function callAlliedMortar() {
   if (S.hooks.updateHUD) S.hooks.updateHUD();
 }
 
+export function triggerStreakBarrage() {
+  if (!S.alive) return;
+  const live = S.enemies.filter(e => !e.userData.dead);
+  const zMin = S.currentTheater === 'bridge' ? -14.5 : -12.5;
+  const zMax = S.currentTheater === 'bridge' ? 4.0 : 12.5;
+  for (let idx = 0; idx < 3; idx++) {
+    const pick = live[idx];
+    const tx = pick ? Math.max(-55, Math.min(45, pick.position.x)) : (-20 + idx * 8);
+    const tz = pick ? Math.max(zMin + 0.5, Math.min(zMax - 0.5, pick.position.z)) : ((idx - 1) * 2.5);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(1.1, 1.45, 20),
+      new THREE.MeshBasicMaterial({ color: 0x55d8ff, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(tx, DECK_TOP + 0.05, tz);
+    S.scene.add(ring);
+    S.alliedMortars.push({ x: tx, z: tz, timer: 0.65 + idx * 0.45, ring });
+  }
+  playMortarWhistle(new THREE.Vector3(-12, DECK_TOP + 6, 0));
+}
+
 export function toggleMountMG() {
   if (S.mgMounted) {
     S.mgMounted = false;
@@ -632,7 +710,7 @@ export function toggleMountMG() {
     S.camera.position.copy(S.player.pos);
     if (S.hooks.updateHUD) S.hooks.updateHUD();
     if (S.hooks.showMsg) S.hooks.showMsg('AMETRALLADORA SOLTADA', 1.0);
-    return;
+    return true;
   }
   if (Math.hypot(S.player.pos.x - S.mgPos.x, S.player.pos.z - S.mgPos.z) < 3.2 && S.player.feetY < 8.5) {
     S.mgMounted = true; S.aiming = false; S.crouching = false; S.reloadTimer = 0;
@@ -647,7 +725,9 @@ export function toggleMountMG() {
     S.pitch = S.targetPitch = Math.max(-0.35, Math.min(0.35, S.pitch));
     if (S.hooks.updateHUD) S.hooks.updateHUD();
     if (S.hooks.showMsg) S.hooks.showMsg('二四式重机枪 · AMETRALLADORA TIPO 24 LISTA', 1.4);
+    return true;
   }
+  return false;
 }
 
 export function muzzlePos() {
@@ -733,6 +813,7 @@ export function resolveBulletHit(baseDmg, startPos, isMelee = false, weaponName 
     } else {
       const e = h.object.userData.enemy;
       if (e && !e.userData.dead) {
+        const sniperGlinted = (e.userData.role === 'sniper' && Boolean(e.userData.glint?.visible));
         const headshot = (h.object === e.userData.head);
         const dmg = headshot ? baseDmg * 2 : baseDmg;
         e.userData.hp -= dmg;
@@ -746,6 +827,10 @@ export function resolveBulletHit(baseDmg, startPos, isMelee = false, weaponName 
         if (S.hooks.spawnDamageNumber) S.hooks.spawnDamageNumber(h.point, dmg, headshot ? 'crit' : 'normal');
         if (e.userData.hp <= 0 && S.hooks.killEnemy) {
           S.hooks.killEnemy(e, false, { weapon: wLabel, headshot, impactPoint: h.point });
+          if (sniperGlinted || (e.userData.role === 'sniper' && S.holdingBreath)) {
+            addScore(75);
+            if (S.hooks.showMsg) S.hooks.showMsg('反狙击 · ¡CONTRAFUEGO DE PRECISIÓN! (+75)', 1.5);
+          }
         }
       }
     }
@@ -826,7 +911,7 @@ export function shoot() {
     const f = S.vmRes.flashes[S.current];
     if (f) { f.visible = true; S.flashTimer = 0.048; }
   }
-  const spreadScale = (S.aiming ? 0.28 : 1.0) * (S.crouching ? 0.72 : 1.0) * (S.player.onGround ? 1.0 : 1.8) * (0.45 + S.crosshairBloom * 1.15);
+  const spreadScale = (S.aiming ? 0.28 : 1.0) * (S.holdingBreath ? 0.38 : 1.0) * (S.crouching ? 0.72 : 1.0) * (S.player.onGround ? 1.0 : 1.8) * (0.45 + S.crosshairBloom * 1.15);
   const dmg = (S.current === 'mp18') ? Math.round(w.dmg * (1 + 0.15 * (S.mp18Tier - 1))) : w.dmg;
   setupPlayerShotRay(w.spread * spreadScale, w.melee);
   resolveBulletHit(dmg, muzzlePos(), w.melee, w.short);
@@ -834,6 +919,8 @@ export function shoot() {
 }
 
 export function tryUseSupply() {
+  if (S.hooks.tryThrowbackEnemyGrenade && S.hooks.tryThrowbackEnemyGrenade()) return;
+  if (S.hooks.tryReviveSquadmate && S.hooks.tryReviveSquadmate()) return;
   if (S.hooks.tryStoryInteract && S.hooks.tryStoryInteract()) return;
   const d = Math.hypot(S.player.pos.x - S.supplyCratePos.x, S.player.pos.z - S.supplyCratePos.z);
   if (d >= 3.4 || S.supplyCooldown > 0 || S.player.feetY > 8.5) {
@@ -875,9 +962,10 @@ export function updateWeapons(dt) {
     }
     if (g.life <= 0) {
       const pos = g.mesh.position.clone();
+      const returned = Boolean(g.returned);
       S.scene.remove(g.mesh);
       S.grenadesList.splice(i, 1);
-      detonateGrenade(pos);
+      detonateGrenade(pos, returned);
     }
   }
 

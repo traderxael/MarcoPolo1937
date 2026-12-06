@@ -175,7 +175,8 @@ export const ENEMY_ROLES = {
   officer: { tint: 0x7a5642, hp: 155, speed: 3.7, stopDistBase: 2.4, fireRate: 0.95, scale: 1.06, pts: 200, label: 'Oficial con katana' },
   sniper: { tint: 0x4d5648, hp: 95, speed: 3.0, stopDistBase: 30, fireRate: 2.6, scale: 0.96, pts: 160, label: 'Francotirador imperial' },
   grenadier: { tint: 0x6e684e, hp: 110, speed: 3.1, stopDistBase: 20, fireRate: 4.6, scale: 1.02, pts: 150, label: 'Granadero Tipo 97' },
-  mortar: { tint: 0x585b4f, hp: 120, speed: 2.5, stopDistBase: 34, fireRate: 5.8, scale: 1.04, pts: 190, label: 'Morterista japonés' }
+  mortar: { tint: 0x585b4f, hp: 120, speed: 2.5, stopDistBase: 34, fireRate: 5.8, scale: 1.04, pts: 190, label: 'Morterista japonés' },
+  machinegunner: { tint: 0x5c533c, hp: 145, speed: 2.65, stopDistBase: 22, fireRate: 2.9, scale: 1.04, pts: 185, label: 'Artillero Tipo 11' }
 };
 
 export const SQUAD_ORDERS = {
@@ -203,7 +204,10 @@ export const MEDALS = [
   { id: 'sihang_hero', title: '四行壮士 · 800 Héroes', desc: 'Resiste y completa la Batalla de Shanghái (Almacén Sihang)' },
   { id: 'hundred_regiments', title: '百团大战 · Cien Regimientos', desc: 'Sabotea la línea ferroviaria Zhengtai (ago 1940)' },
   { id: 'china_liberated', title: '抗战胜利 · Liberación 1945', desc: 'Completa toda la Campaña Histórica 1937–1945 hasta la victoria' },
-  { id: 'survivor_w5', title: '百折不挠 · Resistencia', desc: 'Alcanza la Oleada 5 en Supervivencia' }
+  { id: 'survivor_w5', title: '百折不挠 · Resistencia', desc: 'Alcanza la Oleada 5 en Supervivencia' },
+  { id: 'grenade_return', title: '反手一击 · Devolución Mortal', desc: 'Devuelve una granada Tipo 97 enemiga con [E]' },
+  { id: 'combat_medic', title: '战地救护 · Médico de Trinchera', desc: 'Reanima a un compañero herido del escuadrón con [E]' },
+  { id: 'bayonet_charge', title: '刺刀见红 · Bayoneta Calada', desc: 'Abate a un enemigo con estocada rápida de bayoneta [F]' }
 ];
 
 export const COMMANDER_PORTRAITS = [
@@ -412,7 +416,7 @@ export const CAMPAIGN_MISSIONS = [
     storyMid: ['CRÓNICA · REPLIEGUE DEL NORTE', 'Beiping y Tianjin caen a finales de julio tras el sacrificio de los generales Tong Linge y Zhao Dengyu, pero la resistencia continúa por todo el país.'],
     phases: [
       {
-        id: 'ny_p1', type: 'clear_sector', label: 'Contener la ofensiva general de Manchuria', spawn: { count: 6, roles: ['rifleman', 'charger', 'mortar', 'grenadier', 'sniper', 'officer'] }, squad: [[34, 3.0], [26, -2.0]],
+        id: 'ny_p1', type: 'clear_sector', label: 'Contener la ofensiva general de Manchuria', spawn: { count: 6, roles: ['rifleman', 'charger', 'machinegunner', 'grenadier', 'sniper', 'officer'] }, squad: [[34, 3.0], [26, -2.0]],
         intro: ['GENERAL QIN DECHUN (秦德纯)', '¡Japón rompió la tregua con refuerzos de Manchuria y Corea! ¡Mantengan el puente mientras evacuamos Beiping!']
       },
       {
@@ -452,7 +456,7 @@ export const CAMPAIGN_MISSIONS = [
     storyMid: ['CRÓNICA · LA BANDERA DE YANG HUIMIN', 'La noche del 28 de octubre la joven guía Yang Huimin cruzó a nado el río Suzhou llevando la bandera nacional, izada al alba sobre Sihang ante miles de civiles.'],
     phases: [
       {
-        id: 'sh_p1', type: 'clear_sector', label: 'Despejar el bulevar inicial de avanzadillas', spawn: { count: 6, roles: ['rifleman', 'charger', 'rifleman', 'sniper', 'rifleman', 'grenadier'] }, squad: [[40, 4], [36, -4]],
+        id: 'sh_p1', type: 'clear_sector', label: 'Despejar el bulevar inicial de avanzadillas', spawn: { count: 6, roles: ['rifleman', 'charger', 'machinegunner', 'sniper', 'rifleman', 'grenadier'] }, squad: [[40, 4], [36, -4]],
         intro: ['TENIENTE CORONEL XIE JINYUAN', '¡Aseguren el bulevar frente al Almacén Sihang! Eliminen a la vanguardia japonesa antes de su bombardeo.']
       },
       {
@@ -466,7 +470,7 @@ export const CAMPAIGN_MISSIONS = [
         intro: ['ESCUADRÓN DE DEMOLICIÓN', '¡Silencien ese cañón de asedio! Acércate a la pieza marcada ◆ y pulsa [E] para plantar las cargas.']
       },
       {
-        id: 'sh_p4', type: 'hold_boss', label: 'Repeler el asalto final y destruir la tanqueta', spawn: { count: 5, roles: ['rifleman', 'charger', 'grenadier', 'officer', 'rifleman'], tankette: true }, squad: [[22, 4], [18, -4]],
+        id: 'sh_p4', type: 'hold_boss', label: 'Repeler el asalto final y destruir la tanqueta', spawn: { count: 5, roles: ['rifleman', 'charger', 'machinegunner', 'officer', 'rifleman'], tankette: true }, squad: [[22, 4], [18, -4]],
         intro: ['MANDO DEL 524.º REGIMIENTO', '¡Cargas colocadas! La división nipona lanza su blindado contra Sihang. ¡Aguanten la línea!']
       }
     ]
@@ -477,7 +481,7 @@ export const CAMPAIGN_MISSIONS = [
     storyMid: ['CRÓNICA · PRIMERA GRAN VICTORIA', 'Más de 10 000 bajas japonesas rompen el mito de su invencibilidad y alientan la resistencia en toda China.'],
     phases: [
       {
-        id: 'tz_p1', type: 'clear_sector', label: 'Romper el cerco en las callejuelas de Tai\'erzhuang', spawn: { count: 6, roles: ['rifleman', 'charger', 'officer', 'rifleman', 'charger', 'grenadier'] }, squad: [[38, 4.5], [34, -4.5]],
+        id: 'tz_p1', type: 'clear_sector', label: 'Romper el cerco en las callejuelas de Tai\'erzhuang', spawn: { count: 6, roles: ['rifleman', 'charger', 'machinegunner', 'officer', 'charger', 'grenadier'] }, squad: [[38, 4.5], [34, -4.5]],
         intro: ['GENERAL LI ZONGREN (李宗仁)', '¡No daremos un paso atrás en el Gran Canal! Abran paso a través de los muros en ruinas.']
       },
       {
@@ -515,7 +519,7 @@ export const CAMPAIGN_MISSIONS = [
         intro: ['ZAPADORES · SHANXI', '¡Corten el ferrocarril! Planta cargas [E] en el desvío central y en el vagón de municiones imperial.']
       },
       {
-        id: 'hr_p3', type: 'clear_sector', label: 'Aplastar la columna de socorro imperial', spawn: { count: 6, roles: ['rifleman', 'charger', 'grenadier', 'sniper', 'officer', 'charger'] }, squad: [[0, 4.0], [-4, -4.0]],
+        id: 'hr_p3', type: 'clear_sector', label: 'Aplastar la columna de socorro imperial', spawn: { count: 6, roles: ['rifleman', 'machinegunner', 'grenadier', 'sniper', 'officer', 'charger'] }, squad: [[0, 4.0], [-4, -4.0]],
         intro: ['VANGUARDIA DEL NORTE', '¡Refuerzos nipones acuden junto al fortín en llamas! Acaben con la columna antes de replegarse.']
       }
     ]
@@ -526,7 +530,7 @@ export const CAMPAIGN_MISSIONS = [
     storyMid: ['CRÓNICA · PRIMERA GRAN VICTORIA ALIADA TRAS PEARL HARBOR', 'Aislados entre trincheras inundadas y fuego cruzado, los invasores sufren más de 50 000 bajas y retroceden derrotados.'],
     phases: [
       {
-        id: 'cs_p1', type: 'clear_sector', label: 'Abatir la vanguardia en las trincheras de Miluo', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'rifleman', 'grenadier', 'charger', 'officer'] }, squad: [[36, 4.5], [32, -4.5]],
+        id: 'cs_p1', type: 'clear_sector', label: 'Abatir la vanguardia en las trincheras de Miluo', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'machinegunner', 'grenadier', 'charger', 'officer'] }, squad: [[36, 4.5], [32, -4.5]],
         intro: ['GENERAL XUE YUE (薛岳)', '¡Atraigan sus columnas hacia el río Miluo y golpeen sin tregua desde las trincheras!']
       },
       {
@@ -546,7 +550,7 @@ export const CAMPAIGN_MISSIONS = [
     storyMid: ['CRÓNICA · 10 DE OCTUBRE DE 1945 · PALACIO TAIHEDIAN (BEIPING)', 'Las fuerzas invasoras se rinden en todos los teatros; el 10 de octubre de 1945 se firma oficialmente la capitulación del norte de China en la Ciudad Prohibida.'],
     phases: [
       {
-        id: 'vc_p1', type: 'clear_sector', label: 'Asaltar la última línea fortificada japonesa', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'grenadier', 'mortar', 'charger', 'officer'] }, squad: [[34, 4.5], [32, -4.5]],
+        id: 'vc_p1', type: 'clear_sector', label: 'Asaltar la última línea fortificada japonesa', spawn: { count: 7, roles: ['rifleman', 'charger', 'sniper', 'machinegunner', 'mortar', 'charger', 'officer'] }, squad: [[34, 4.5], [32, -4.5]],
         intro: ['ALTO MANDO · CONTRAOFENSIVA 1945', '¡Por cada caído desde el 7 de julio de 1937! ¡Avancen por el paso y rompan sus últimas defensas!']
       },
       {

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { DECK_TOP, SQUAD_ORDERS, getChineseUnitForTheater } from './config.js';
-import { $, S } from './state.js';
+import { $, S, addScore, unlockMedal } from './state.js';
 import { fitModel, makeLiving, mat } from './world.js';
 import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
-import { noiseBurst, playChargeBugle, playRadioChirp } from './audio.js';
+import { noiseBurst, playChargeBugle, playRadioChirp, playReviveAlly } from './audio.js';
 import { speakNarration } from './voice.js';
 import { spawnPooledTracer } from './pools.js';
 
@@ -190,6 +190,12 @@ export function applySquadModels() {
       animCtrl,
       flash: allyFlash,
       fallen: spSpec.fallen,
+      callsign: i === 0 ? 'Cabo Liu' : (i === 1 ? 'Sdo. Zhang' : 'Caído'),
+      hp: spSpec.fallen ? 0 : 100,
+      maxHp: 100,
+      downed: false,
+      bleedTimer: 0,
+      reviveBoostTimer: 0,
       baseYaw: wrap.rotation.y,
       homeX: spSpec.x,
       homeZ: spSpec.z,
@@ -213,9 +219,86 @@ export function setDefenderPos(d, x, z) {
   }
 }
 
+export function resetSquadHealth() {
+  for (let i = 0; i < S.defenders.length; i++) {
+    const d = S.defenders[i];
+    if (!d || d.fallen) continue;
+    d.hp = d.maxHp || 100;
+    d.downed = false;
+    d.bleedTimer = 0;
+    d.reviveBoostTimer = 0;
+    d.s.scale.set(1, 1, 1);
+  }
+  syncSquadStatusUI();
+}
+
+export function syncSquadStatusUI() {
+  for (let i = 0; i < 2; i++) {
+    const d = S.defenders[i];
+    if (!d) continue;
+    const hp = d.downed ? 0 : Math.max(0, Math.min(100, Math.round(d.hp ?? 100)));
+    const stTxt = d.downed ? `[E] ${Math.ceil(d.bleedTimer || 0)}s` : ((d.reviveBoostTimer || 0) > 0 ? '★' : `${hp}`);
+    const key = `${hp}|${d.downed ? 1 : 0}|${stTxt}`;
+    if (d._lastUiKey === key) continue;
+    d._lastUiKey = key;
+    const row = $(`allyRow${i}`);
+    const bar = $(`allyHp${i}`);
+    const st = $(`allyState${i}`);
+    if (!row || !bar || !st) continue;
+    bar.value = hp;
+    row.classList.toggle('downed', Boolean(d.downed));
+    row.classList.toggle('boosted', !d.downed && (d.reviveBoostTimer || 0) > 0);
+    st.textContent = stTxt;
+  }
+}
+
+export function damageSquadmate(d, amount = 12) {
+  if (!d || d.fallen || d.downed || !S.alive) return false;
+  d.hp = Math.max(0, (d.hp ?? 100) - amount);
+  if (d.hp <= 0) {
+    d.hp = 0;
+    d.downed = true;
+    d.bleedTimer = 22.0;
+    d.reviveBoostTimer = 0;
+    d.s.scale.set(1, 0.68, 1);
+    if (S.hooks.showMsg) S.hooks.showMsg(`¡${(d.callsign || 'ALIADO').toUpperCase()} HERIDO! PULSA [E] CERCA PARA REANIMAR`, 2.0);
+  }
+  syncSquadStatusUI();
+  return true;
+}
+
+export function getNearbyDownedAlly(maxDist = 3.6) {
+  if (!S.alive) return null;
+  let best = null, bestD = maxDist;
+  for (const d of S.defenders) {
+    if (!d || d.fallen || !d.downed || d.s.visible === false) continue;
+    const dist = Math.hypot(S.player.pos.x - d.s.position.x, S.player.pos.z - d.s.position.z);
+    if (dist < bestD) { bestD = dist; best = d; }
+  }
+  return best;
+}
+
+export function tryReviveSquadmate() {
+  const d = getNearbyDownedAlly(3.6);
+  if (!d) return false;
+  d.hp = d.maxHp || 100;
+  d.downed = false;
+  d.bleedTimer = 0;
+  d.reviveBoostTimer = 12.0;
+  d.s.scale.set(1, 1, 1);
+  S.healAnim = 1.0;
+  playReviveAlly();
+  addScore(100);
+  unlockMedal('combat_medic');
+  if (S.hooks.showMsg) S.hooks.showMsg(`¡${(d.callsign || 'ALIADO').toUpperCase()} REANIMADO! FUEGO REFORZADO (+100)`, 1.8);
+  syncSquadStatusUI();
+  return true;
+}
+
 export function resetSquadPositions() {
   if (S.defenders[0]) setDefenderPos(S.defenders[0], 41, 3.5);
   if (S.defenders[1]) setDefenderPos(S.defenders[1], 29, -2.1);
+  resetSquadHealth();
 }
 
 export function setSquadAnchors(a0, a1, showFallen = true) {
@@ -283,7 +366,7 @@ function pickAllyTarget(d, order) {
 
 export function updateSquad(dt, t) {
   const ordSpec = SQUAD_ORDERS[S.squadOrder] || SQUAD_ORDERS.cover;
-  const fireInterval = ordSpec.fireRate;
+  const squadActive = S.alive && !S.paused && !S.cinematic && !S.shopOpen && !S.tacticalBrief && !S.inventoryOpen;
 
   for (const d of S.defenders) {
     if (!d.living && !d.animCtrl) continue;
@@ -293,6 +376,21 @@ export function updateSquad(dt, t) {
       if (d.animCtrl) { d.animCtrl.fadeTo('death', 0.1, false); d.animCtrl.update(dt); }
       continue;
     }
+    if (d.downed) {
+      if (squadActive) d.bleedTimer = Math.max(0, (d.bleedTimer || 0) - dt);
+      if (d.flash) d.flash.visible = false;
+      if (d.living) d.living.set(0, 0, 0.35, 0.45, { crouch: 1 });
+      if (d.animCtrl) { d.animCtrl.fadeTo('hit', 0.15, false); d.animCtrl.update(dt); }
+      if (d.bleedTimer <= 0) {
+        d.hp = 50;
+        d.downed = false;
+        d.s.scale.set(1, 1, 1);
+        if (S.hooks.showMsg) S.hooks.showMsg(`${(d.callsign || 'Aliado')} se incorpora al combate`, 1.4);
+      }
+      continue;
+    }
+    if (squadActive && (d.reviveBoostTimer || 0) > 0) d.reviveBoostTimer = Math.max(0, d.reviveBoostTimer - dt);
+    const fireInterval = ordSpec.fireRate * ((d.reviveBoostTimer || 0) > 0 ? 0.55 : 1.0);
 
     // Move smoothly toward target formation XZ
     const tx = (S.squadOrder === 'advance') ? d.advX : (S.squadOrder === 'hold' ? Math.max(29, d.homeX) : d.homeX);
@@ -300,7 +398,7 @@ export function updateSquad(dt, t) {
     const dx = tx - d.s.position.x, dz = tz - d.s.position.z;
     const distToGoal = Math.hypot(dx, dz);
     let moving = false;
-    if (S.alive && !S.paused && distToGoal > 0.15) {
+    if (squadActive && distToGoal > 0.15) {
       moving = true;
       const step = Math.min(distToGoal, dt * 3.1);
       d.s.position.x += (dx / distToGoal) * step;
@@ -334,7 +432,7 @@ export function updateSquad(dt, t) {
       d.riflePivot.rotation.x = -d.fireAnim * 0.22;
     }
     let target = null;
-    if (S.alive && !S.paused) target = pickAllyTarget(d, S.squadOrder);
+    if (squadActive) target = pickAllyTarget(d, S.squadOrder);
 
     if (target) {
       const desiredYaw = Math.atan2(target.position.x - d.s.position.x, target.position.z - d.s.position.z);
@@ -367,7 +465,7 @@ export function updateSquad(dt, t) {
           S.hooks.killEnemy(target, false, { isAlly: true });
         }
       }
-    } else if (S.alive && !S.paused && S.squadOrder === 'focus' && S.tankette && !S.tankette.userData.dead) {
+    } else if (squadActive && S.squadOrder === 'focus' && S.tankette && !S.tankette.userData.dead) {
       const desiredYaw = Math.atan2(S.tankette.position.x - d.s.position.x, S.tankette.position.z - d.s.position.z);
       let diff = desiredYaw - d.s.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
@@ -397,4 +495,5 @@ export function updateSquad(dt, t) {
       d.s.rotation.y = d.baseYaw + Math.sin(t * 0.65 + d.phase) * 0.14;
     }
   }
+  syncSquadStatusUI();
 }

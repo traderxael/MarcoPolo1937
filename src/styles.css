@@ -127,13 +127,13 @@ canvas {
 }
 
 .objProgress::-webkit-progress-value {
-  background: linear-gradient(90deg, #b4442e, #ffd447);
+  background: var(--progress-bar-fill, linear-gradient(90deg, #b4442e, #ffd447));
   border-radius: var(--progress-bar-radius);
   transition: inline-size .3s;
 }
 
 .objProgress::-moz-progress-bar {
-  background: linear-gradient(90deg, #b4442e, #ffd447);
+  background: var(--progress-bar-fill, linear-gradient(90deg, #b4442e, #ffd447));
   border-radius: var(--progress-bar-radius);
   transition: inline-size .3s;
 }
@@ -143,6 +143,52 @@ canvas {
   color: #9bd18b;
   letter-spacing: 1.5px;
   margin-top: 5px;
+}
+
+.squadStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #cfd8c8;
+}
+
+.allyChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.allyProg {
+  width: 48px;
+  max-width: 48px;
+  height: 5px;
+  margin-top: 0;
+  --progress-bar-fill: #7dd39d;
+}
+
+.allyChip b {
+  font-size: 9.5px;
+  letter-spacing: .8px;
+  color: #7dd39d;
+}
+
+.allyChip.downed .allyProg {
+  --progress-bar-fill: #ff5242;
+}
+
+.allyChip.downed b {
+  color: #ff6b57;
+}
+
+.allyChip.boosted .allyProg {
+  --progress-bar-fill: #ffd447;
+}
+
+.allyChip.boosted b {
+  color: #ffd447;
 }
 
 #objMarker {
@@ -288,6 +334,42 @@ canvas {
   background: linear-gradient(90deg, #e8c87a, #ffd447);
 }
 
+#breathWrap {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 42px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.breathProg {
+  width: 84px;
+  max-width: 84px;
+  height: 4px;
+  margin-top: 0;
+  --progress-bar-fill: #76d8ff;
+}
+
+#breathWrap.exhausted .breathProg {
+  --progress-bar-fill: #ff6347;
+}
+
+#breathLbl {
+  font-size: 9.5px;
+  letter-spacing: 1.4px;
+  color: #bfeaff;
+  text-shadow: 0 1px 3px #000;
+}
+
+#breathWrap.exhausted #breathLbl {
+  color: #ff9c7e;
+}
+
 #bossName {
   font-size: 12px;
   letter-spacing: 3px;
@@ -328,7 +410,7 @@ canvas {
 }
 
 #fpsBox {
-  bottom: 82px;
+  bottom: 104px;
   left: 28px;
   font-family: monospace;
   font-size: 12px;
@@ -669,6 +751,25 @@ canvas {
   opacity: 1;
 }
 
+#grenadePtr {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 13;
+  padding: 3px 8px;
+  border: 1px solid #ff5638;
+  background: rgba(78, 12, 10, .92);
+  color: #ffd447;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .82);
+  transition: opacity .1s;
+}
+
 #lockHint {
   position: absolute;
   left: 50%;
@@ -931,7 +1032,7 @@ canvas {
 }
 
 #fpsBox {
-  bottom: 82px;
+  bottom: 104px;
   left: 28px;
   font-family: monospace;
   font-size: 12px;
@@ -2189,7 +2290,8 @@ dialog.codexDialog {
 
   #topleft .sub,
   #chapterTitle,
-  #radioBox {
+  #radioBox,
+  .squadStatus {
     display: none;
   }
 
@@ -3220,6 +3322,142 @@ input:focus-visible,
   }
 }
 
+@media (min-width: 641px) and (max-width: 900px) {
+  #topleft {
+    top: 12px;
+    left: 12px;
+    width: 248px;
+    padding: 8px 10px;
+  }
+
+  #topleft h2 {
+    font-size: 14px;
+  }
+
+  #bottomleft {
+    left: 16px;
+    bottom: 16px;
+    padding: 8px 10px;
+    max-width: 240px;
+  }
+
+  #bottomleft .lbl {
+    font-size: 9.5px;
+    letter-spacing: 1.4px;
+  }
+
+  .bar,
+  #armorBarWrap {
+    width: 175px;
+  }
+
+  #fpsBox {
+    left: 16px;
+    bottom: 84px;
+    font-size: 11px;
+  }
+
+  #bottomright {
+    right: 16px;
+    bottom: 16px;
+    padding: 8px 10px;
+    max-width: 460px;
+  }
+
+  #ammo {
+    font-size: 24px;
+  }
+
+  .tacticalRow {
+    gap: 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 640px) {
+  #topleft {
+    top: 10px;
+    left: 10px;
+    padding: 6px 8px;
+    max-width: 50vw;
+  }
+
+  #topleft .theaterBadge,
+  #squadHud {
+    display: none;
+  }
+
+  #topright {
+    top: 10px;
+    right: 10px;
+    padding: 6px 8px;
+    max-width: 41vw;
+  }
+
+  body.touch-active #topright {
+    top: 68px;
+  }
+
+  #objPill {
+    max-width: 37vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+
+  #bottomleft {
+    bottom: 10px;
+    left: 10px;
+    padding: 6px 8px;
+    max-width: 38vw;
+  }
+
+  #fpsBox {
+    left: 10px;
+    bottom: 84px;
+    font-size: 10px;
+  }
+
+  #bottomright {
+    bottom: 10px;
+    right: 10px;
+    padding: 6px 8px;
+    max-width: 56vw;
+  }
+
+  #weaponSlots {
+    margin-bottom: 3px;
+    gap: 3px;
+  }
+
+  .wSlot {
+    padding: 2px 5px;
+    font-size: 9.5px;
+  }
+
+  .wSvg {
+    display: none;
+  }
+
+  #touchStickZone {
+    left: 12px;
+    bottom: 108px;
+    width: 104px;
+    height: 104px;
+  }
+
+  #touchButtons {
+    right: 10px;
+    bottom: 144px;
+  }
+
+  #storySub {
+    bottom: 368px;
+  }
+}
+
 body.large-subs #storySub,
 body.large-subs #cineSub,
 body.large-subs #radioBox,
@@ -3255,6 +3493,8 @@ body.high-contrast .invDetDesc,
 body.high-contrast .invDetLore,
 body.high-contrast #radioBox,
 body.high-contrast #storySub,
+body.high-contrast #grenadePtr,
+body.high-contrast #breathLbl,
 body.high-contrast .keys {
   color: #f4f2ea;
 }
@@ -3274,6 +3514,7 @@ body.high-contrast .invHudBtn {
   #streakBanner,
   #medalToast,
   #storySub,
+  #grenadePtr,
   #damageFlash,
   #shellshockOverlay,
   #dirDmg,

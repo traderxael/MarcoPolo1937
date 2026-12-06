@@ -12,17 +12,22 @@ import {
   resetWorldProps, resolvePlayerCollision, setChapterAtmosphere, updateWorld
 } from './world.js';
 import {
-  initAudio, noiseBurst, playFootstep, playReloadStage, playWaveHorn, setAudioSuspended, syncAmbientVolume,
+  initAudio, noiseBurst, playFootstep, playHeartbeat, playReloadStage, playWaveHorn, setAudioSuspended, syncAmbientVolume,
   toggleMute, tone, updateAudioListener, updateMusic
 } from './audio.js';
-import { applySquadModels, resetSquadPositions, setDefenderPos, setSquadAnchors, setSquadOrder, updateSquad } from './squad.js';
+import {
+  applySquadModels, damageSquadmate, getNearbyDownedAlly, resetSquadHealth, resetSquadPositions,
+  setDefenderPos, setSquadAnchors, setSquadOrder, tryReviveSquadmate, updateSquad
+} from './squad.js';
 import {
   applyPlayerDamage, applyWeaponModels, buildPlayerAvatar, buildViewModels, callAlliedMortar, detonateBarrel,
   fireMG, setupPlayerAvatarMesh, shoot, spawnArtilleryBlast, startReload, switchWeapon, throwGrenade,
-  throwMolotov, toggleMountMG, triggerParryOrHeavy, tryUseSupply, updateWeapons, useBandage
+  throwMolotov, toggleMountMG, triggerParryOrHeavy, triggerQuickBayonet, triggerStreakBarrage,
+  tryUseSupply, updateWeapons, useBandage
 } from './weapons.js';
 import {
-  damageTankette, killEnemy, makeEnemy, spawnEnemy, spawnTankette, updateEnemies
+  damageTankette, getNearbyLiveEnemyGrenade, killEnemy, makeEnemy, spawnEnemy, spawnTankette,
+  tryThrowbackEnemyGrenade, updateEnemies
 } from './enemies.js';
 import {
   addKillfeedEntry, clearDamageNumbers, clearKillfeed, closeShop, closeTacticalBriefing,
@@ -30,7 +35,8 @@ import {
   openShop, registerPlayerKill, renderAllMedals, renderStats, renderTacticalMap,
   showDirDamage, showMedalToast, showMsg, showRadio, showTacticalBriefing, showWaveBanner,
   spawnDamageNumber, syncTouchControlsVisibility, toggleSquadWheel, updateCompass, updateCrosshair,
-  updateDamageNumbers, updateHUD, updateKillfeedAndStreak, updateLockHint, updateRecordBanner
+  updateDamageNumbers, updateGrenadeIndicator, updateHUD, updateKillfeedAndStreak, updateLockHint,
+  updateRecordBanner
 } from './hud.js';
 import {
   clearLootDrops, closeInventory, dropTanketteLoot, getInventoryUsedSlots,
@@ -81,6 +87,10 @@ Object.assign(S.hooks, {
   activateTheater,
   refreshChineseUnit: () => { setupPlayerAvatarMesh(); applySquadModels(); updateHUD(); },
   setSquadAnchors,
+  damageSquadmate,
+  tryReviveSquadmate,
+  tryThrowbackEnemyGrenade,
+  triggerStreakBarrage,
   startWave,
   transitionToChapter,
   victory,
@@ -283,13 +293,16 @@ addEventListener('keydown', e => {
   }
   if (e.code === 'KeyM' && !e.repeat) toggleMute();
   if (e.code === 'KeyE' && S.alive && !S.paused && !e.repeat) {
-    if (!(S.mouseDownRight && !S.mgMounted && !WEAPONS[S.current].melee)) tryUseSupply();
+    if (getNearbyLiveEnemyGrenade(4.2)) tryThrowbackEnemyGrenade();
+    else if (!(S.mouseDownRight && !S.mgMounted && !WEAPONS[S.current].melee)) tryUseSupply();
   }
   if (e.code === 'KeyG' && S.alive && !S.paused && !e.repeat) throwGrenade();
   if (e.code === 'KeyX' && S.alive && !S.paused && !e.repeat) throwMolotov();
   if (e.code === 'KeyH' && S.alive && !S.paused && !e.repeat) useBandage();
   if ((e.code === 'KeyB' || e.code === 'Digit5') && S.alive && !S.paused && !e.repeat) callAlliedMortar();
-  if (e.code === 'KeyF' && S.alive && !S.paused && !e.repeat) toggleMountMG();
+  if (e.code === 'KeyF' && S.alive && !S.paused && !e.repeat) {
+    if (!toggleMountMG()) triggerQuickBayonet();
+  }
 });
 
 addEventListener('keyup', e => { S.keys[e.code] = false; });
@@ -446,6 +459,7 @@ function pollGamepad(dt) {
     if (S.mgMounted || Math.hypot(S.player.pos.x - S.mgPos.x, S.player.pos.z - S.mgPos.z) < 3.2) toggleMountMG();
     else triggerJump();
   }
+  if (edge(11)) triggerQuickBayonet();
   if (edge(12)) setSquadOrder('advance');
   if (edge(13)) setSquadOrder('hold');
   if (edge(14)) setSquadOrder('cover');
@@ -665,6 +679,9 @@ function startWave(n) {
   S.toSpawn = (S.gameMode === 'survival') ? S.waveInitialCount : 0;
   S.spawnTimer = 0.6;
   S.midWaveRadioSent = false;
+  S.breathStamina = 1.0; S.breathExhausted = false; S.holdingBreath = false; S.heartbeatCd = 0;
+  S.bayonetLunge = 0; S.bayonetCd = 0;
+  resetSquadHealth();
   S.rainActive = (ch === 2 || ch === 8);
   if (S.rainPoints) S.rainPoints.visible = (S.rainActive && S.gfxLevel !== 'low');
   setChapterAtmosphere(ch);
@@ -775,6 +792,8 @@ export function beginGame(skipCine = false) {
 
   S.crosshairBloom = 0; S.bloomHoldTimer = 0; S.dryFireCd = 0; S.recoilPitch = 0; S.avatarHitT = 0;
   S.jumpBuffer = 0; S.parryTimer = 0; S.streakCount = 0; S.streakTimer = 0;
+  S.breathStamina = 1.0; S.breathExhausted = false; S.holdingBreath = false; S.heartbeatCd = 0;
+  S.bayonetLunge = 0; S.bayonetCd = 0;
   S.crouching = false; S.aiming = false; S.eyeHeight = 1.64;
   if ($('crouchTag')) $('crouchTag').textContent = '';
   if ($('dirDmg')) $('dirDmg').style.opacity = '0';
@@ -1032,6 +1051,32 @@ function animate() {
       if (S.avatarHitT > 0) S.avatarHitT = Math.max(0, S.avatarHitT - dt);
       if (S.jumpBuffer > 0) S.jumpBuffer = Math.max(0, S.jumpBuffer - dt);
       if (S.boostTimer > 0) { S.boostTimer = Math.max(0, S.boostTimer - dt); syncInventoryBadge(); }
+      if (S.bayonetCd > 0) S.bayonetCd = Math.max(0, S.bayonetCd - dt);
+      const wantHoldBreath = S.aiming && !WEAPONS[S.current].melee && !S.mgMounted && S.reloadTimer <= 0 &&
+        Boolean(S.keys['ShiftLeft'] || S.keys['ShiftRight']) && !S.breathExhausted;
+      if (wantHoldBreath) {
+        S.holdingBreath = true;
+        S.breathStamina = Math.max(0, S.breathStamina - dt / 3.5);
+        S.heartbeatCd -= dt;
+        if (S.heartbeatCd <= 0) { S.heartbeatCd = 0.85; playHeartbeat(); }
+        if (S.breathStamina <= 0) {
+          S.holdingBreath = false;
+          S.breathExhausted = true;
+        }
+      } else {
+        S.holdingBreath = false;
+        S.heartbeatCd = 0;
+        S.breathStamina = Math.min(1.0, S.breathStamina + dt * 0.42);
+        if (S.breathExhausted && S.breathStamina >= 0.35) S.breathExhausted = false;
+      }
+      const bw = $('breathWrap'), bb = $('breathBar'), bl = $('breathLbl');
+      if (bw && bb) {
+        const showBreath = S.aiming && !WEAPONS[S.current].melee && !S.mgMounted && S.reloadTimer <= 0;
+        bw.classList.toggle('hidden', !showBreath);
+        bw.classList.toggle('exhausted', Boolean(S.breathExhausted));
+        bb.value = Math.max(0, Math.min(100, Math.round(S.breathStamina * 100)));
+        if (bl) bl.textContent = S.breathExhausted ? 'SIN ALIENTO' : (S.holdingBreath ? 'PULSO FIRME' : '[SHIFT] CONTENER');
+      }
       if (S.streakTimer > 0) { S.streakTimer -= dt; if (S.streakTimer <= 0) S.streakCount = 0; }
       updateKillfeedAndStreak(dt);
       updateLootDrops(dt, t);
@@ -1211,8 +1256,16 @@ function animate() {
 
       const promptEl = $('interactPrompt');
       if (promptEl) {
+        const nearGren = getNearbyLiveEnemyGrenade(4.2);
+        const downedAlly = getNearbyDownedAlly(3.6);
         const storyPrompt = getStoryInteractPrompt();
-        if (storyPrompt) {
+        if (nearGren) {
+          promptEl.textContent = '[E] Devolver granada enemiga';
+          promptEl.style.opacity = '1';
+        } else if (downedAlly) {
+          promptEl.textContent = `[E] Reanimar a ${downedAlly.callsign} (${Math.ceil(downedAlly.bleedTimer)}s)`;
+          promptEl.style.opacity = '1';
+        } else if (storyPrompt) {
           promptEl.textContent = storyPrompt;
           promptEl.style.opacity = '1';
         } else if (S.mgMounted) {
@@ -1239,6 +1292,8 @@ function animate() {
       drawRadar();
     } else {
       S.leanTarget = 0; S.leanCur = 0; S.leanToggle = 0;
+      S.holdingBreath = false;
+      if ($('breathWrap')) $('breathWrap').classList.add('hidden');
       S.camera.rotation.z = 0;
       if ($('interactPrompt')) $('interactPrompt').style.opacity = '0';
       if (!S.alive) {
@@ -1254,7 +1309,7 @@ function animate() {
       S.camera.position.z += (Math.random() - 0.5) * S.cameraShake * 0.35;
     }
 
-    const adsFov = S.thirdPerson ? WEAPONS[S.current].adsThirdFov : WEAPONS[S.current].adsFov;
+    const adsFov = (S.thirdPerson ? WEAPONS[S.current].adsThirdFov : WEAPONS[S.current].adsFov) - (S.holdingBreath ? 5 : 0);
     const targetFov = (!S.cinematic && S.alive && S.aiming && (!WEAPONS[S.current].melee || S.mgMounted) && S.reloadTimer <= 0) ? (S.mgMounted ? 56 : adsFov) : 74;
     if (Math.abs(S.camera.fov - targetFov) > 0.05) {
       S.camera.fov += (targetFov - S.camera.fov) * Math.min(1, dt * 12);
@@ -1262,7 +1317,7 @@ function animate() {
     }
 
     const isMoving = activePlay && !S.mgMounted && (S.keys['KeyW'] || S.keys['KeyS'] || S.keys['KeyA'] || S.keys['KeyD'] || Math.abs(S.touchMove.x) > 0.15 || Math.abs(S.touchMove.y) > 0.15);
-    if (!S.paused && !S.inventoryOpen) {
+    if (!S.paused && !S.inventoryOpen && !S.shopOpen && !S.tacticalBrief) {
       const wDt = Math.min(rawDt, 0.25);
       if (S.fireTimer > 0) S.fireTimer -= wDt;
       if (S.flashTimer > 0) {
@@ -1304,6 +1359,7 @@ function animate() {
       S.vmSwayX *= Math.pow(0.0008, dt);
       S.vmSwayY *= Math.pow(0.0008, dt);
       if (S.meleeSwing > 0) S.meleeSwing = Math.max(0, S.meleeSwing - dt * 3.2);
+      if (S.bayonetLunge > 0) S.bayonetLunge = Math.max(0, S.bayonetLunge - dt * 4.2);
       if (S.throwAnim > 0) S.throwAnim = Math.max(0, S.throwAnim - dt * 2.6);
       if (S.healAnim > 0) S.healAnim = Math.max(0, S.healAnim - dt * 1.45);
       if (S.landDip > 0) S.landDip = Math.max(0, S.landDip - dt * 0.35);
@@ -1312,12 +1368,14 @@ function animate() {
     updateLockHint();
 
     const swingAng = Math.sin(S.meleeSwing * Math.PI);
+    const bayThrust = Math.sin((S.bayonetLunge || 0) * Math.PI);
     const parryRaise = S.current === 'sword' && S.parryTimer > 0 && S.meleeSwing <= 0.05 ? 1 : 0;
     S.vmRes.groups.sword.rotation.set(0.35 + swingAng * 1.15 - parryRaise * 0.38, -0.12 - swingAng * 0.8 + parryRaise * 0.45, -0.25 + swingAng * 0.5 + parryRaise * 0.65);
     const targetVmX = (S.aiming && !WEAPONS[S.current].melee && S.reloadTimer <= 0) ? -0.22 : 0;
-    const breathX = (S.aiming && S.reloadTimer <= 0) ? Math.sin(t * 1.9) * 0.0022 : Math.sin(t * 1.3) * 0.004;
-    const breathY = (S.aiming && S.reloadTimer <= 0) ? Math.cos(t * 3.8) * 0.0016 : Math.cos(t * 2.6) * 0.003;
-    const swayMult = (S.aiming && S.reloadTimer <= 0) ? 0.32 : 1.0;
+    const holdK = S.holdingBreath ? 0.12 : 1.0;
+    const breathX = ((S.aiming && S.reloadTimer <= 0) ? Math.sin(t * 1.9) * 0.0022 : Math.sin(t * 1.3) * 0.004) * holdK;
+    const breathY = ((S.aiming && S.reloadTimer <= 0) ? Math.cos(t * 3.8) * 0.0016 : Math.cos(t * 2.6) * 0.003) * holdK;
+    const swayMult = (S.aiming && S.reloadTimer <= 0) ? (S.holdingBreath ? 0.08 : 0.32) : 1.0;
 
     let relDip = 0, relTiltX = 0, relTiltZ = 0, relP = 0;
     if (S.reloadTimer > 0) {
@@ -1336,12 +1394,12 @@ function animate() {
     const healDip = Math.sin((S.healAnim || 0) * Math.PI) * 0.18;
 
     S.vmRes.vm.position.x += ((targetVmX + breathX + (S.vmSwayX || 0) * swayMult) - S.vmRes.vm.position.x) * Math.min(1, dt * 14);
-    S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14;
+    S.vmRes.vm.position.z = -S.recoil * 0.12 - swingAng * 0.14 - bayThrust * 0.32;
     S.vmRes.vm.position.y = -Math.abs(Math.sin(t * (S.running && !S.crouching && !S.aiming ? 11 : 6.6))) * 0.012 * (isMoving ? 1 : 0) * (S.aiming ? 0.35 : 1) + breathY + (S.vmSwayY || 0) * swayMult + relDip - healDip - (S.landDip || 0);
     S.vmRes.vm.rotation.x = relTiltX - healDip * 1.4;
     S.vmRes.vm.rotation.z = relTiltZ + (S.vmSwayX || 0) * 1.4 * swayMult;
 
-    // Animar brazos 3D en 1.ª persona (recarga, lanzamiento, vendaje, tajo con Dadao)
+    // Animar brazos 3D en 1.ª persona (recarga, lanzamiento, vendaje, tajo con Dadao, estocada bayoneta)
     const arms = S.vmRes?.arms?.userData;
     if (arms) {
       const { leftArm, rightArm } = arms;
@@ -1352,8 +1410,8 @@ function animate() {
         rightArm.rotation.set(0.12 + swingAng * 0.95 - parryRaise * 0.4, 0.14 - swingAng * 0.4, parryRaise * 0.45);
       } else {
         const boltPush = (relP > 0.72) ? Math.sin(((relP - 0.72) / 0.28) * Math.PI) : 0;
-        rightArm.position.set(0.36, -0.34 - hlSin * 0.12, -0.20 + S.recoil * 0.04);
-        rightArm.rotation.set(0.12 - S.recoil * 0.14 + boltPush * 0.18, 0.14, 0);
+        rightArm.position.set(0.36, -0.34 - hlSin * 0.12, -0.20 + S.recoil * 0.04 - bayThrust * 0.24);
+        rightArm.rotation.set(0.12 - S.recoil * 0.14 + boltPush * 0.18 - bayThrust * 0.18, 0.14, 0);
       }
       if (leftArm.visible) {
         const magPull = (relP > 0 && relP < 0.72) ? Math.sin((relP / 0.72) * Math.PI) : 0;
@@ -1440,7 +1498,7 @@ function animate() {
     }
   }
 
-  if (!S.paused && !S.inventoryOpen) {
+  if (!S.paused && !S.inventoryOpen && !S.shopOpen && !S.tacticalBrief) {
     for (let i = S.effects.length - 1; i >= 0; i--) {
       const fx = S.effects[i]; fx.life -= dt;
       if (fx.light) fx.obj.intensity = Math.max(0, fx.life / fx.max) * fx.baseInt;
@@ -1456,8 +1514,9 @@ function animate() {
   }
 
   S.camera.updateMatrixWorld();
-  updateDamageNumbers(S.paused || S.inventoryOpen ? 0 : dt);
+  updateDamageNumbers((S.paused || S.inventoryOpen || S.shopOpen || S.tacticalBrief) ? 0 : dt);
   updateObjectiveMarker();
+  updateGrenadeIndicator();
   if (S.postFX) {
     if (S.postFX.setLook) {
       S.postFX.setLook({
@@ -1511,6 +1570,48 @@ window.__capture = () => {
   return c.toDataURL('image/png');
 };
 
+window.__state = () => {
+  const tu = S.tankette ? S.tankette.userData : null;
+  const cs = getCrosshairState();
+  return {
+    alive: S.alive, paused: S.paused, hp: Math.round(S.player.hp), armor: Math.round(S.player.armor),
+    wave: S.wave, gameMode: S.gameMode, diffKey: S.diffKey, gfxLevel: S.gfxLevel, drsScale: +S.drsScale.toFixed(2),
+    ammo: WEAPONS[S.current].ammo, reserve: WEAPONS[S.current].reserve, currentWeapon: S.current,
+    mp18Owned: S.mp18Owned, mp18Tier: S.mp18Tier,
+    grenades: S.grenades, molotovs: S.molotovs, bandages: S.bandages, mortarStrikes: S.mortarStrikes,
+    molotovZones: S.molotovZones.length, alliedMortars: S.alliedMortars.length,
+    enemyGrenades: S.enemyGrenades.length, enemyMortars: S.enemyMortars.length,
+    mgMounted: S.mgMounted, score: S.stats.score,
+    enemies: S.enemies.filter(e => !e.userData.dead).length,
+    enemyRoles: S.enemies.filter(e => !e.userData.dead).map(e => e.userData.role),
+    tanketteHp: tu ? tu.hp : 0,
+    tanketteParts: tu ? { tracksBroken: tu.tracksBroken, visorBroken: tu.visorBroken, turretBroken: tu.turretBroken } : null,
+    squadOrder: S.squadOrder, squadWheelOpen: S.squadWheelOpen, shopOpen: S.shopOpen,
+    allyStates: S.defenders.slice(0, 2).map(d => ({ callsign: d.callsign, hp: Math.round(d.hp ?? 100), downed: Boolean(d.downed), boosted: (d.reviveBoostTimer || 0) > 0 })),
+    inventoryOpen: S.inventoryOpen, inventory: { ...S.inventory }, inventoryUsedSlots: getInventoryUsedSlots(),
+    lootDrops: S.lootDrops.length, boostTimer: +S.boostTimer.toFixed(2),
+    holdingBreath: Boolean(S.holdingBreath), breathStamina: +S.breathStamina.toFixed(2), breathExhausted: Boolean(S.breathExhausted),
+    bayonetCd: +S.bayonetCd.toFixed(2),
+    theater: S.currentTheater, storyPhase: S.storyPhase, storyProgress: S.storyProgress,
+    plantedBombs: S.plantedBombs.length, storyTargetsLeft: S.storyTargets.filter(t => !t.destroyed).length,
+    storyWaypoint: S.storyWaypoint, storyFlagRaised: S.storyFlagRaised, shellshock: +(S.shellshockT || 0).toFixed(2),
+    tacticalBrief: !!S.tacticalBrief,
+    medals: [...(S.records.medals || [])],
+    sandbagsIntact: S.sandbagClusters.filter(c => !c.broken).length,
+    barrelsIntact: S.explosiveBarrels.filter(b => !b.exploded).length,
+    rainActive: S.rainActive, frames: S.frameCount, toSpawn: S.toSpawn, crouching: S.crouching, aiming: S.aiming,
+    thirdPerson: S.thirdPerson, pos: S.player.pos.toArray().map(v => +v.toFixed(2)),
+    onGround: S.player.onGround, feetY: +S.player.feetY.toFixed(3), velY: +S.player.velY.toFixed(2),
+    yaw: +S.yaw.toFixed(4), pitch: +S.pitch.toFixed(4),
+    streak: S.streakCount, streakTimer: +S.streakTimer.toFixed(2),
+    crosshairGap: cs.gap, crosshairBloom: cs.bloom, damageNumbers: cs.dmgCount,
+    killfeedCount: $('killfeed') ? $('killfeed').children.length : 0,
+    pointerLocked: document.pointerLockElement === S.renderer.domElement,
+    cinematic: S.cinematic ? S.cinematic.type : null,
+    stats: { ...S.stats }
+  };
+};
+
 window.__demo = {
   positions: () => S.enemies.map(e => [+e.position.x.toFixed(1), +e.position.z.toFixed(1)]),
   bring: () => S.enemies.forEach((e, i) => { if (!e.userData.dead) e.position.set(20 - i * 4, DECK_TOP, -0.6 + i * 0.6); }),
@@ -1546,7 +1647,14 @@ window.__demo = {
   closeInventory: () => closeInventory(true),
   spawnLoot: (id = 'intel_doc', dx = 0, dz = 0) => spawnLootDrop(id, S.player.pos.x + dx, S.player.pos.z + dz, 0.05, S.player.feetY),
   useInvItem: (id) => useInventoryItem(id),
-  startChapter: (ch = 4) => { S.gameMode = 'campaign'; S.startChapter = ch; beginGame(true); },
+  startChapter: async (ch = 4) => {
+    S.gameMode = 'campaign';
+    S.startChapter = ch;
+    await loadManifest();
+    await ensureChapterAssets(ch);
+    applyLoadedModels();
+    beginGame(true);
+  },
   clearEnemies: () => {
     S.toSpawn = 0;
     for (const e of S.enemies) {
@@ -1559,6 +1667,17 @@ window.__demo = {
   },
   storyInteract: () => tryStoryInteract(),
   fastForwardHold: (sec = 22) => { if (S.storyHoldTimer > 0) S.storyHoldTimer = Math.max(0.05, S.storyHoldTimer - sec); },
+  quickBayonet: () => triggerQuickBayonet(),
+  spawnEnemyGrenadeNear: (dx = -1.6, dz = 0.2) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 7, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.42, 0.22) }));
+    m.position.set(S.player.pos.x + dx, DECK_TOP + 0.12, S.player.pos.z + dz);
+    S.scene.add(m);
+    S.enemyGrenades.push({ mesh: m, vel: new THREE.Vector3(0, 0, 0), life: 3.5 });
+    return S.enemyGrenades.length;
+  },
+  damageAlly: (idx = 0, dmg = 100) => S.defenders[idx] ? damageSquadmate(S.defenders[idx], dmg) : false,
+  reviveAlly: () => tryReviveSquadmate(),
+  throwbackGrenade: () => tryThrowbackEnemyGrenade(),
   showBriefing: (ch = 0) => showTacticalBriefing(ch, null),
   setOrder: (ord) => setSquadOrder(ord),
   touch: (mode) => { S.touchMode = mode; syncTouchControlsVisibility(); },

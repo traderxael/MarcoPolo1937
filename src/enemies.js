@@ -5,7 +5,7 @@ import { box, fitModel, makeLiving, mat } from './world.js';
 import { attachToBone, createAnimController, hasRiggedAnimations } from './anim.js';
 import { spawnRigidBody, triggerBoneRagdoll } from './physics.js';
 import {
-  noiseBurst, playBulletWhizz, playExplosion, playHit, playMortarWhistle, playOfficerWhistle,
+  noiseBurst, playBulletWhizz, playExplosion, playGrenadeThrowback, playHit, playMortarWhistle, playOfficerWhistle,
   playParryClang, tone
 } from './audio.js';
 import { spawnFireParticle, spawnPooledImpact, spawnPooledTracer } from './pools.js';
@@ -204,6 +204,26 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
       gunPivot.position.set(0.36, 1.38, 0.28);
       gearRoot.add(gunPivot);
     }
+  } else if (role === 'machinegunner') {
+    gunPivot = new THREE.Group();
+    gunPivot.scale.setScalar(0.80);
+    const stk = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.12, 0.52), WOOD_IJA_MAT);
+    const recv = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.36), STEEL_IJA_MAT);
+    recv.position.set(0, 0.02, 0.24);
+    const bbl = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.88, 7), STEEL_IJA_MAT);
+    bbl.rotation.x = Math.PI / 2;
+    bbl.position.set(0, 0.03, 0.56);
+    const hopper = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.14), mat(0x3a3e38, 0.55, 0.7));
+    hopper.position.set(-0.095, 0.06, 0.26);
+    const bipodL = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 5), STEEL_IJA_MAT);
+    bipodL.position.set(-0.08, -0.10, 0.72); bipodL.rotation.z = 0.28;
+    const bipodR = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.36, 5), STEEL_IJA_MAT);
+    bipodR.position.set(0.08, -0.10, 0.72); bipodR.rotation.z = -0.28;
+    gunPivot.add(stk, recv, bbl, hopper, bipodL, bipodR);
+    if (!enemyRigged) {
+      gunPivot.position.set(0.35, 1.22, 0.36);
+      gearRoot.add(gunPivot);
+    }
   } else if (role === 'charger' || role === 'rifleman' || role === 'grenadier') {
     gunPivot = new THREE.Group();
     gunPivot.scale.setScalar(0.76);
@@ -221,6 +241,11 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     if (!enemyRigged) {
       gunPivot.position.set(0.34, 1.24, 0.34);
       gearRoot.add(gunPivot);
+      if (role === 'machinegunner') {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.34), CANVAS_IJA_MAT);
+        band.rotation.z = 0.48;
+        attachToBone(model, 'Spine2', band, [0, 0, 0.02], [0, 0, 0]);
+      }
       if (role === 'grenadier') {
         for (const [gx, gy] of [[-0.14, 1.54], [0.0, 1.46], [0.14, 1.38]]) {
           const gr = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.14, 6), mat(0x2f352e, 0.6, 0.4));
@@ -288,6 +313,11 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
         canteen.scale.setScalar(0.85);
         attachToBone(model, 'Hips', canteen, [0.16, -0.02, -0.11], [0, 0, 0.12]);
       }
+      if (role === 'machinegunner') {
+        const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.68, 0.34), CANVAS_IJA_MAT);
+        band.rotation.z = 0.48;
+        attachToBone(model, 'Spine2', band, [0, 0, 0.02], [0, 0, 0]);
+      }
       if (role === 'grenadier') {
         const grenGrp = new THREE.Group();
         for (const [gx, gy] of [[-0.10, -0.06], [0.0, -0.07], [0.10, -0.06]]) {
@@ -335,7 +365,7 @@ export function makeEnemy(role = 'rifleman', lane = 'main') {
     torso, head, eflash, glint, katana, helmetMesh, antennaMesh, upperRig, gunPivot, shadowProxy, role, spec, lane, stopDist, hp: maxHp,
     fireT: 0.7 + Math.random() * 1.1, pauseT: 0, flashT: 0, glintT: 0,
     suppressT: 0, coverT: 0, flankSign: (Math.random() < 0.5 ? -1 : 1),
-    dead: false, deathT: 1, whistlePlayed: false,
+    dead: false, deathT: 1, whistlePlayed: false, mgBurst: 0, mgBurstT: 0,
     model, living, animCtrl, walk: 0, aim: 0, hitT: 0, fireAnim: 0, throwAnim: 0, phase: Math.random() * 6.28
   };
   torso.userData.enemy = g;
@@ -349,10 +379,11 @@ export function spawnEnemy(forceRole = null, forceLane = null) {
   const w = S.wave;
   if (!forceRole) {
     if (S.gameMode === 'survival') {
-      if (w >= 2 && r < 0.14) role = 'mortar';
-      else if (w >= 1 && r < 0.28) role = 'grenadier';
-      else if (w >= 1 && r < 0.42) role = 'officer';
-      else if (w >= 1 && r < 0.56) role = 'sniper';
+      if (w >= 2 && r < 0.12) role = 'mortar';
+      else if (w >= 2 && r < 0.22) role = 'machinegunner';
+      else if (w >= 1 && r < 0.34) role = 'grenadier';
+      else if (w >= 1 && r < 0.46) role = 'officer';
+      else if (w >= 1 && r < 0.58) role = 'sniper';
       else if (r < 0.78) role = 'charger';
     } else if (w === 1) {
       if (S.toSpawn === WAVES[1]) role = 'officer';
@@ -364,12 +395,13 @@ export function spawnEnemy(forceRole = null, forceLane = null) {
       else if (r < 0.22) role = 'grenadier';
       else if (r < 0.38) role = 'sniper';
       else if (r < 0.76) role = 'charger';
-    } else if (w === 3) {
-      if (S.toSpawn >= WAVES[3] - 1) role = 'officer';
-      else if (r < 0.18) role = 'mortar';
-      else if (r < 0.34) role = 'grenadier';
-      else if (r < 0.48) role = 'sniper';
-      else if (S.toSpawn >= 4) role = 'charger';
+    } else if (w >= 3) {
+      if (w === 3 && S.toSpawn >= WAVES[3] - 1) role = 'officer';
+      else if (r < 0.16) role = 'mortar';
+      else if (r < 0.28) role = 'machinegunner';
+      else if (r < 0.42) role = 'grenadier';
+      else if (r < 0.54) role = 'sniper';
+      else if (r < 0.78) role = 'charger';
     }
   }
 
@@ -687,6 +719,19 @@ function enemyFire(e, dist) {
   if (u.eflash) { u.eflash.updateWorldMatrix(true, false); u.eflash.getWorldPosition(from); }
   else { u.torso.getWorldPosition(from); from.y += 0.25; }
 
+  // Suppressive fire against active Chinese squadmates (allows downed + [E] medic revive loop)
+  if (Math.random() < 0.18 && S.defenders.length) {
+    const activeAllies = S.defenders.filter(d => d && !d.fallen && !d.downed && d.s.visible !== false && d.s.position.distanceTo(e.position) < 36);
+    if (activeAllies.length) {
+      const ally = activeAllies[Math.floor(Math.random() * activeAllies.length)];
+      const aTo = ally.s.position.clone().add(new THREE.Vector3(0, 1.15, 0));
+      spawnPooledTracer(from, aTo, 0xff9c5b);
+      noiseBurst(0.08, 0.11, 1300, from);
+      if (S.hooks.damageSquadmate) S.hooks.damageSquadmate(ally, u.role === 'machinegunner' ? 14 : 12);
+      return;
+    }
+  }
+
   const target = S.player.pos.clone().add(new THREE.Vector3(0, -0.15, 0));
   const dirToPlayer = new THREE.Vector3().subVectors(target, from);
   const losDist = dirToPlayer.length() || 1;
@@ -929,6 +974,20 @@ export function updateEnemies(dt, t) {
         u.fireAnim = 0.3;
         fireEnemyMortar(e);
       }
+    } else if (u.role === 'machinegunner') {
+      if (u.fireT <= 0 && u.mgBurst <= 0 && d < 74) {
+        u.mgBurst = 4;
+        u.mgBurstT = 0;
+        u.fireT = u.spec.fireRate + Math.random() * 1.1;
+      }
+      if (u.mgBurst > 0) {
+        u.mgBurstT -= dt;
+        if (u.mgBurstT <= 0) {
+          u.mgBurst--;
+          u.mgBurstT = 0.12;
+          enemyFire(e, d);
+        }
+      }
     } else if (u.fireT <= 0 && d < 76) {
       u.fireT = u.spec.fireRate + Math.random() * 1.1;
       enemyFire(e, d);
@@ -959,6 +1018,11 @@ export function updateEnemies(dt, t) {
       spawnArtilleryBlast(gp.x, DECK_TOP, gp.z);
       const dHit = gp.distanceTo(S.player.pos);
       if (dHit < 5.5) applyPlayerDamage(Math.round(28 * (1 - dHit / 6.0)), gp);
+      for (const ally of S.defenders) {
+        if (ally && !ally.fallen && !ally.downed && ally.s.position.distanceTo(gp) < 4.5 && S.hooks.damageSquadmate) {
+          S.hooks.damageSquadmate(ally, 25);
+        }
+      }
     }
   }
   if ($('grenadeWarn')) $('grenadeWarn').classList.toggle('show', closeGrenadeDist < 7.5 && S.alive);
@@ -975,6 +1039,11 @@ export function updateEnemies(dt, t) {
       spawnArtilleryBlast(m.x, m.y, m.z);
       const dM = Math.hypot(S.player.pos.x - m.x, S.player.pos.z - m.z);
       if (dM < 3.4) applyPlayerDamage(Math.round(30 * (1 - dM / 3.8)), new THREE.Vector3(m.x, m.y, m.z));
+      for (const ally of S.defenders) {
+        if (ally && !ally.fallen && !ally.downed && Math.hypot(ally.s.position.x - m.x, ally.s.position.z - m.z) < 4.2 && S.hooks.damageSquadmate) {
+          S.hooks.damageSquadmate(ally, 25);
+        }
+      }
     }
   }
 
@@ -1073,4 +1142,36 @@ export function updateEnemies(dt, t) {
     if (tu.turretPivot) tu.turretPivot.rotation.z = tu.chassisPitch;
     S.tankette.rotation.z = -tu.chassisPitch * 0.45;
   }
+}
+
+export function getNearbyLiveEnemyGrenade(maxDist = 4.2) {
+  if (!S.alive) return null;
+  let best = null, bestD = maxDist;
+  for (const g of S.enemyGrenades) {
+    if (!g || g.life <= 0.20) continue;
+    const d = g.mesh.position.distanceTo(S.player.pos);
+    if (d < bestD) { bestD = d; best = g; }
+  }
+  return best;
+}
+
+export function tryThrowbackEnemyGrenade() {
+  const g = getNearbyLiveEnemyGrenade(4.2);
+  if (!g) return false;
+  const idx = S.enemyGrenades.indexOf(g);
+  if (idx >= 0) S.enemyGrenades.splice(idx, 1);
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(S.camera.quaternion);
+  g.mesh.position.copy(S.player.pos).addScaledVector(dir, 0.7);
+  S.grenadesList.push({
+    mesh: g.mesh,
+    vel: dir.multiplyScalar(19).add(new THREE.Vector3(0, 5.0, 0)),
+    life: Math.max(1.15, g.life + 0.55),
+    returned: true
+  });
+  S.throwAnim = 1.0;
+  playGrenadeThrowback();
+  addScore(75);
+  unlockMedal('grenade_return');
+  if (S.hooks.showMsg) S.hooks.showMsg('反手一击 · ¡GRANADA DEVUELTA! (+75)', 1.5);
+  return true;
 }

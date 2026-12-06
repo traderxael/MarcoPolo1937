@@ -153,6 +153,12 @@ export const S = {
   parryTimer: 0,
   bandageTimer: 0,
   boostTimer: 0,
+  breathStamina: 1.0,
+  breathExhausted: false,
+  holdingBreath: false,
+  heartbeatCd: 0,
+  bayonetLunge: 0,
+  bayonetCd: 0,
 
   // Story mode (1937-1945) state
   storyMission: null,

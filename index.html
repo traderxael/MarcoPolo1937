@@ -89,6 +89,10 @@
           <div id="objList" class="objList"></div><progress id="objProgress" class="objProgress" max="100" value="0"
             aria-label="Progreso del objetivo actual"></progress>
           <div id="squadHud">ESCUADRÓN [T]: Fuego de cobertura</div>
+          <div id="squadStatus" class="squadStatus">
+            <div class="allyChip" id="allyRow0"><span id="allyName0">Cabo Liu</span><progress id="allyHp0" class="objProgress allyProg" max="100" value="100" aria-label="Salud de Cabo Liu"></progress><b id="allyState0">OK</b></div>
+            <div class="allyChip" id="allyRow1"><span id="allyName1">Sdo. Zhang</span><progress id="allyHp1" class="objProgress allyProg" max="100" value="100" aria-label="Salud de Soldado Zhang"></progress><b id="allyState1">OK</b></div>
+          </div>
         </div>
         <div id="radioBox">
           <div id="radioPortrait" class="radioPortrait"></div>
@@ -132,6 +136,7 @@
       </div>
       <div id="medalToast" aria-live="polite"><b id="mtTitle">MEDALLA DESBLOQUEADA</b><span id="mtDesc"></span></div>
       <div id="grenadeWarn" aria-live="assertive">¡GRANADA ENEMIGA CERCA!</div>
+      <div id="grenadePtr" aria-hidden="true">● GRANADA</div>
       <div id="crosshair">
         <span class="ch-dot"></span>
         <span class="ch-tick ch-t"></span>
@@ -143,6 +148,10 @@
       <div id="hitmarker"></div>
       <div id="reloadWrap" aria-hidden="true">
         <div id="reloadBar"></div>
+      </div>
+      <div id="breathWrap" class="hidden">
+        <progress id="breathBar" class="objProgress breathProg" max="100" value="100" aria-label="Pulso al contener la respiración"></progress>
+        <span id="breathLbl">[SHIFT] PULSO FIRME</span>
       </div>
       <div id="fpsBox" class="panel hidden">FPS: --</div>
       <div id="bottomleft" class="panel">
@@ -188,7 +197,7 @@
             <div id="mgHeatBar"></div>
           </div>
         </div>
-        <div class="hint">[V] Cámara · [I] Mochila · [T] Escuadrón · [R] Recargar · [F] MG · [E] Suministros · [ESC] Pausa
+        <div class="hint">[V] Cámara · [I] Mochila · [T] Escuadrón · [R] Recargar · [F] Bayoneta/MG · [E] Usar/Devolver · [Shift] Pulso · [ESC] Pausa
         </div>
       </div>
       <div id="lockHint" aria-live="polite">CLIC EN LA PANTALLA PARA FIJAR EL RATÓN</div>
@@ -402,9 +411,9 @@
             </div>
             <div class="keys">
               <b>WASD</b> mover · <b>Espacio</b> saltar · <b>C</b> agachar · <b>V</b> cámara 1.ª/3.ª · <b>Clic izq.</b>
-              fuego · <b>Der./Q</b> apuntar o parry<br>
+              fuego · <b>Der./Q</b> apuntar o parry · <b>Shift+Mira</b> pulso<br>
               <b>1–4</b> armas · <b>I</b> mochila · <b>T</b> escuadrón · <b>G</b> granada · <b>X</b> molotov ·
-              <b>H</b> vendaje · <b>B</b> mortero · <b>F</b> MG · <b>R</b> recargar · <b>E</b> usar · <b>ESC</b> pausa
+              <b>H</b> vendaje · <b>B</b> mortero · <b>F</b> bayoneta/MG · <b>R</b> recargar · <b>E</b> usar/devolver/reanimar · <b>ESC</b> pausa
             </div>
           </section>
         </div>
